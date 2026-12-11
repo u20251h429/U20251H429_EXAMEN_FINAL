@@ -1,0 +1,2584 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ciclo Urbano | Iniciativa Municipal-Vecinal de Recuperación de Residuos</title>
+
+  <!-- Tipografía legible y moderna -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Leaflet CSS para mapa realista de centros de acopio -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            humo: {
+              DEFAULT: '#F5F6F4',
+              card: '#FFFFFF',
+              soft: '#ECEEE9',
+              border: '#DCE0D7'
+            },
+            bosque: {
+              DEFAULT: '#1E4D2B',
+              light: '#2B663B',
+              pale: '#E6EFE8',
+              dark: '#14361E'
+            },
+            madera: {
+              DEFAULT: '#7C4D2B',
+              light: '#96613A',
+              pale: '#F4ECE6',
+              dark: '#5C371D'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      --font-scale: 1;
+      --bg-humo: #F5F6F4;
+      --green-bosque: #1E4D2B;
+      --brown-madera: #7C4D2B;
+    }
+
+    html {
+      font-size: calc(16px * var(--font-scale));
+      background-color: var(--bg-humo);
+      color: #1C241E;
+    }
+
+    body {
+      background-color: var(--bg-humo);
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Modo Alto Contraste opcional desde Configuración */
+    body.high-contrast {
+      --bg-humo: #FFFFFF;
+    }
+    body.high-contrast .card-humo {
+      border-width: 2px !important;
+      border-color: #1E4D2B !important;
+    }
+
+    /* Modo Botones Extra Grandes para Apoyo de Terceros */
+    body.large-targets button,
+    body.large-targets select,
+    body.large-targets input,
+    body.large-targets textarea {
+      min-height: 3.35rem;
+      padding-top: 0.85rem;
+      padding-bottom: 0.85rem;
+    }
+
+    /* Personalización de Leaflet */
+    #acopio-map {
+      height: 410px;
+      width: 100%;
+      z-index: 10;
+      border-radius: 1rem;
+    }
+
+    .custom-leaflet-pin {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 38px;
+      height: 38px;
+      border-radius: 9999px;
+      background-color: #1E4D2B;
+      border: 3px solid #7C4D2B;
+      color: #FFFFFF;
+      box-shadow: 0 6px 14px rgba(30, 77, 43, 0.35);
+      font-weight: 800;
+      font-size: 14px;
+    }
+
+    /* Pulso de micrófono activo */
+    @keyframes pulseMic {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(124, 77, 43, 0.55); }
+      50% { box-shadow: 0 0 0 12px rgba(124, 77, 43, 0); }
+    }
+    .mic-recording {
+      animation: pulseMic 1.4s infinite;
+      background-color: #7C4D2B !important;
+      color: #FFFFFF !important;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-humo text-slate-900 selection:bg-bosque selection:text-white">
+
+  <!-- ===================================================================== -->
+  <!-- BANNER SUPERIOR FIJO (EN TODOS LOS APARTADOS)                         -->
+  <!-- Izquierda: Logo Ciclo Urbano | Derecha: Ubicación actual + Accesos    -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 bg-bosque text-white shadow-md border-b-4 border-madera">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Izquierda Superior: Logo Ciclo Urbano -->
+      <button onclick="navigateTo('inicio')" class="flex items-center gap-3 text-left group focus:outline-none rounded-xl p-1 hover:bg-bosque-light transition" title="Volver al Inicio">
+        <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-humo flex items-center justify-center shadow-inner border-2 border-madera shrink-0 group-hover:scale-105 transition-transform">
+          <!-- SVG Personalizado Ciclo Urbano (60% Humo, 30% Bosque, 10% Madera) -->
+          <svg class="w-8 h-8" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <circle cx="24" cy="24" r="20" stroke="#7C4D2B" stroke-width="3" stroke-dasharray="6 3"/>
+            <path d="M24 9C16.8 9 11 14.8 11 22C11 26.2 13 30 16.1 32.3" stroke="#1E4D2B" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M13 33.5L17.5 33L16.5 28.5" stroke="#1E4D2B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M24 39C31.2 39 37 33.2 37 26C37 21.8 35 18 31.9 15.7" stroke="#1E4D2B" stroke-width="3.5" stroke-linecap="round"/>
+            <path d="M35 14.5L30.5 15L31.5 19.5" stroke="#1E4D2B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Hoja central -->
+            <path d="M24 16C28.5 16 31 19.5 31 24C26.5 24 23 20.5 24 16Z" fill="#1E4D2B"/>
+            <path d="M24 31C19.5 31 17 27.5 17 23C21.5 23 25 26.5 24 31Z" fill="#7C4D2B"/>
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-extrabold text-lg sm:text-xl tracking-tight text-white">Ciclo Urbano</span>
+            <span class="hidden md:inline-block text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-madera text-white">Municipal · Vecinal</span>
+          </div>
+          <p id="header-subtitle" class="text-xs text-bosque-pale opacity-90">Recuperación de residuos y acopio solidario</p>
+        </div>
+      </button>
+
+      <!-- Derecha Superior: Indicador dinámico de dónde se encuentra + Navegación rápida -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3 ml-auto">
+        
+        <!-- Accesos rápidos contextuales (Inicio / Personal / Configuración) -->
+        <nav aria-label="Navegación de segmentos" class="flex items-center gap-1.5 bg-bosque-dark/60 p-1 rounded-xl border border-bosque-light">
+          <button onclick="navigateTo('inicio')" id="nav-btn-inicio" class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 hover:bg-bosque-light">
+            <span>🏠</span>
+            <span data-i18n="nav_inicio">Inicio</span>
+          </button>
+
+          <button onclick="navigateTo('vecino')" id="nav-btn-vecino" class="hidden px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition items-center gap-1.5 hover:bg-bosque-light">
+            <span>🌱</span>
+            <span data-i18n="nav_vecino">Portal Vecinal</span>
+          </button>
+
+          <button onclick="navigateTo('personal')" id="nav-btn-personal" class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 hover:bg-bosque-light">
+            <span>🚛</span>
+            <span data-i18n="nav_personal">Personal</span>
+          </button>
+
+          <button onclick="navigateTo('configuracion')" id="nav-btn-config" class="px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 hover:bg-bosque-light">
+            <span>⚙️</span>
+            <span data-i18n="nav_config">Configuración</span>
+          </button>
+        </nav>
+
+        <!-- Indicador explícito de ubicación actual -->
+        <div class="flex items-center gap-2 bg-humo text-bosque px-3.5 py-1.5 rounded-xl border-2 border-madera shadow-sm">
+          <span class="w-2.5 h-2.5 rounded-full bg-madera animate-pulse"></span>
+          <div class="leading-tight">
+            <span class="block text-[10px] uppercase font-bold tracking-wider text-madera">Estás en:</span>
+            <span id="current-location-badge" class="text-xs sm:text-sm font-extrabold text-bosque">Inicio · Selección</span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- Barra de notificación flotante / Toast (Sustituye alert()) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL DE CONFIRMACIÓN OBLIGATORIA PARA COMANDOS DE VOZ                -->
+  <!-- ===================================================================== -->
+  <div id="voice-confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+    <div class="bg-humo-card border-4 border-madera rounded-2xl max-w-md w-full p-6 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-12 h-12 rounded-2xl bg-madera text-white flex items-center justify-center text-2xl shrink-0">🎙️</div>
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-madera">Confirmación de Seguridad</span>
+          <h3 class="text-lg font-extrabold text-bosque">Comando de Voz Detectado</h3>
+        </div>
+      </div>
+      
+      <div class="bg-humo border border-humo-border rounded-xl p-4 mb-4">
+        <p class="text-xs text-slate-500 mb-1">Instrucción reconocida:</p>
+        <p id="voice-detected-phrase" class="text-base font-bold text-bosque italic">"..."</p>
+        <p id="voice-mapped-action" class="text-sm text-madera font-semibold mt-2"></p>
+      </div>
+
+      <p class="text-sm text-slate-600 mb-5">
+        ¿Confirmas ejecutar esta acción? También puedes decir <strong>"Confirmar"</strong> o <strong>"Cancelar"</strong>.
+      </p>
+
+      <div class="grid grid-cols-2 gap-3">
+        <button onclick="cancelVoiceCommand()" class="w-full py-3 px-4 rounded-xl border-2 border-slate-300 bg-humo text-slate-700 font-bold hover:bg-slate-200 transition">
+          ✕ Cancelar
+        </button>
+        <button onclick="executeConfirmedVoiceCommand()" class="w-full py-3 px-4 rounded-xl bg-bosque text-white font-bold hover:bg-bosque-light border-b-4 border-madera transition">
+          ✓ Confirmar
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- CONTENIDO PRINCIPAL                                                   -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-6 sm:py-8">
+
+    <!-- =================================================================== -->
+    <!-- PANTALLA 0: INICIO (SELECTOR DE PERFIL)                             -->
+    <!-- =================================================================== -->
+    <section id="view-inicio" class="space-y-8">
+      <!-- Hero de Bienvenida (60% Blanco Humo, 30% Verde Bosque, 10% Marrón Madera) -->
+      <div class="card-humo bg-humo-card rounded-3xl p-6 sm:p-10 border border-humo-border shadow-sm relative overflow-hidden">
+        <div class="absolute top-0 right-0 w-40 h-40 bg-bosque-pale rounded-bl-full opacity-70 pointer-events-none"></div>
+        <div class="relative z-10 max-w-3xl">
+          <span class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-madera-pale text-madera text-xs font-bold border border-madera/20 mb-4">
+            🌿 Alianza Municipal y Vecinal · Economía Circular
+          </span>
+          <h1 id="hero-title" class="text-2xl sm:text-4xl font-extrabold text-bosque leading-tight mb-3">
+            Transformamos los residuos de tu hogar en recursos para nuestra ciudad
+          </h1>
+          <p id="hero-desc" class="text-slate-600 text-base sm:text-lg leading-relaxed">
+            <strong>Ciclo Urbano</strong> conecta a vecinos, centros de acopio barriales y brigadas municipales de recojo a domicilio para recuperar plásticos, cartón, vidrio y metales de manera ordenada, trazable y solidaria.
+          </p>
+        </div>
+
+        <!-- Indicadores rápidos -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-8 pt-6 border-t border-humo-border">
+          <div class="bg-humo rounded-2xl p-4 border-l-4 border-bosque">
+            <p class="text-xs font-bold uppercase text-slate-500">Residuos Recuperados</p>
+            <p class="text-2xl font-extrabold text-bosque mt-1">18,450 kg</p>
+            <p class="text-xs text-slate-600 mt-0.5">En centros de acopio y rutas vecinales</p>
+          </div>
+          <div class="bg-humo rounded-2xl p-4 border-l-4 border-madera">
+            <p class="text-xs font-bold uppercase text-slate-500">Centros de Acopio Activos</p>
+            <p class="text-2xl font-extrabold text-madera mt-1">14 Puntos</p>
+            <p class="text-xs text-slate-600 mt-0.5">Atención vecinal y recepción verificada</p>
+          </div>
+          <div class="bg-humo rounded-2xl p-4 border-l-4 border-bosque">
+            <p class="text-xs font-bold uppercase text-slate-500">Recojo a Domicilio</p>
+            <p class="text-2xl font-extrabold text-bosque mt-1">Rutas Diarias</p>
+            <p class="text-xs text-slate-600 mt-0.5">Aviso de llegada y trazabilidad en vivo</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Selector de Perfiles (3 Segmentos) -->
+      <div>
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-5 gap-2">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-extrabold text-bosque">¿Cómo deseas ingresar hoy?</h2>
+            <p class="text-sm text-slate-600">Selecciona tu perfil para adaptar herramientas, navegación y accesibilidad.</p>
+          </div>
+          <span class="text-xs font-semibold text-madera bg-madera-pale px-3 py-1 rounded-lg self-start">
+            Paleta Ecológica 60·30·10
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <!-- Tarjeta Segmento 1: Usuario / Vecino -->
+          <div class="card-humo bg-humo-card rounded-3xl p-6 border-2 border-humo-border hover:border-bosque transition-all shadow-sm flex flex-col justify-between group">
+            <div>
+              <div class="w-14 h-14 rounded-2xl bg-bosque-pale text-bosque flex items-center justify-center text-3xl mb-4 border border-bosque/20 group-hover:bg-bosque group-hover:text-white transition">
+                🏡
+              </div>
+              <span class="text-xs font-bold uppercase tracking-wider text-bosque">Segmento Ciudadano</span>
+              <h3 class="text-xl font-extrabold text-slate-900 mt-1 mb-2">Soy Usuario / Vecino</h3>
+              <p class="text-sm text-slate-600 leading-relaxed mb-4">
+                Revisa tus notificaciones de entrega procesada, ubica centros de acopio en el mapa realista, consulta el diccionario de reciclaje y resuelve dudas con EcoGuía IA.
+              </p>
+              <ul class="space-y-2 text-xs text-slate-700 mb-6">
+                <li class="flex items-center gap-2"><span class="text-bosque font-bold">✓</span> Notificaciones de entrega con mensaje motivador</li>
+                <li class="flex items-center gap-2"><span class="text-bosque font-bold">✓</span> Mapa interactivo por departamento y distrito</li>
+                <li class="flex items-center gap-2"><span class="text-bosque font-bold">✓</span> Diccionario técnico (PET-1, PP-5, RAEE) y Chatbot IA</li>
+              </ul>
+            </div>
+            <button onclick="selectProfile('vecino')" class="w-full py-3.5 px-5 rounded-2xl bg-bosque hover:bg-bosque-light text-white font-bold text-sm shadow-md border-b-4 border-madera transition flex items-center justify-center gap-2">
+              <span>Ingresar como Vecino</span>
+              <span>→</span>
+            </button>
+          </div>
+
+          <!-- Tarjeta Segmento 3: Usuario con Apoyo de Terceros / Accesibilidad -->
+          <div class="card-humo bg-humo-card rounded-3xl p-6 border-2 border-madera/40 hover:border-madera transition-all shadow-sm flex flex-col justify-between group relative">
+            <div class="absolute top-4 right-4 bg-madera text-white text-[11px] font-bold px-2.5 py-1 rounded-full">
+              Accesible + Lenguas
+            </div>
+            <div>
+              <div class="w-14 h-14 rounded-2xl bg-madera-pale text-madera flex items-center justify-center text-3xl mb-4 border border-madera/20 group-hover:bg-madera group-hover:text-white transition">
+                🤝
+              </div>
+              <span class="text-xs font-bold uppercase tracking-wider text-madera">Portal Asistido</span>
+              <h3 class="text-xl font-extrabold text-slate-900 mt-1 mb-2">Usuario con Apoyo de Terceros</h3>
+              <p class="text-sm text-slate-600 leading-relaxed mb-4">
+                Mismas funciones del portal vecinal, optimizado con acceso directo a configuración de tamaño de letra, lenguas originarias con variante regional y comandos de voz.
+              </p>
+              <ul class="space-y-2 text-xs text-slate-700 mb-6">
+                <li class="flex items-center gap-2"><span class="text-madera font-bold">✓</span> 5 niveles de tamaño de letra y lectura en voz alta</li>
+                <li class="flex items-center gap-2"><span class="text-madera font-bold">✓</span> Quechua (Cusco, Ayacucho, Áncash, Junín) y Aimara</li>
+                <li class="flex items-center gap-2"><span class="text-madera font-bold">✓</span> Comandos de voz y dictado editable en formularios</li>
+              </ul>
+            </div>
+            <div class="space-y-2">
+              <button onclick="selectProfile('asistido')" class="w-full py-3.5 px-5 rounded-2xl bg-madera hover:bg-madera-light text-white font-bold text-sm shadow-md border-b-4 border-bosque transition flex items-center justify-center gap-2">
+                <span>Ingresar y Configurar Apoyo</span>
+                <span>⚙️</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tarjeta Segmento 2: Personal Operativo -->
+          <div class="card-humo bg-humo-card rounded-3xl p-6 border-2 border-humo-border hover:border-bosque transition-all shadow-sm flex flex-col justify-between group">
+            <div>
+              <div class="w-14 h-14 rounded-2xl bg-bosque-pale text-bosque flex items-center justify-center text-3xl mb-4 border border-bosque/20 group-hover:bg-bosque group-hover:text-white transition">
+                🚛
+              </div>
+              <span class="text-xs font-bold uppercase tracking-wider text-bosque">Gestión y Recojo</span>
+              <h3 class="text-xl font-extrabold text-slate-900 mt-1 mb-2">Soy Personal Operativo</h3>
+              <p class="text-sm text-slate-600 leading-relaxed mb-4">
+                Herramientas de campo para brigadas de recojo a domicilio y gestores de centros de acopio con control por voz confirmado y dictado editable.
+              </p>
+              <ul class="space-y-2 text-xs text-slate-700 mb-6">
+                <li class="flex items-center gap-2"><span class="text-bosque font-bold">✓</span> Comandos de voz con confirmación obligatoria</li>
+                <li class="flex items-center gap-2"><span class="text-bosque font-bold">✓</span> Aviso de llegada y constancia automática de ausencia</li>
+                <li class="flex items-center gap-2"><span class="text-bosque font-bold">✓</span> Cuenta de acopio simplificada y dictado en cada campo</li>
+              </ul>
+            </div>
+            <button onclick="selectProfile('personal')" class="w-full py-3.5 px-5 rounded-2xl bg-bosque hover:bg-bosque-light text-white font-bold text-sm shadow-md border-b-4 border-madera transition flex items-center justify-center gap-2">
+              <span>Ingresar como Personal</span>
+              <span>→</span>
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SEGMENTO 1 (Y 3): PORTAL VECINAL                                    -->
+    <!-- =================================================================== -->
+    <section id="view-vecino" class="hidden space-y-6">
+      
+      <!-- Cabecera del Portal Vecinal + Barra de voz si está habilitada -->
+      <div class="card-humo bg-humo-card rounded-3xl p-5 sm:p-6 border border-humo-border shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <span id="vecino-greeting-tag" class="inline-block text-xs font-bold uppercase tracking-wider text-madera bg-madera-pale px-3 py-1 rounded-full mb-1">
+            Allillanchu · Bienvenido/a Vecino/a
+          </span>
+          <h1 id="vecino-main-title" class="text-2xl sm:text-3xl font-extrabold text-bosque">
+            Portal Vecinal Ciclo Urbano
+          </h1>
+          <p class="text-sm text-slate-600 mt-1">
+            Gestiona tus entregas, encuentra centros de acopio cercanos y aprende a separar tus residuos.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Botón de Comandos de Voz (visible cuando se activa en Configuración o modo asistido) -->
+          <button id="vecino-voice-btn" onclick="startVoiceCommandListener('vecino')" class="hidden px-4 py-3 rounded-2xl bg-madera hover:bg-madera-light text-white font-bold text-sm shadow-md border-b-4 border-bosque flex items-center gap-2 transition">
+            <span>🎙️</span>
+            <span>Comandos de Voz</span>
+          </button>
+
+          <!-- Acceso rápido a Configuración -->
+          <button onclick="navigateTo('configuracion')" class="px-4 py-3 rounded-2xl bg-humo hover:bg-bosque-pale text-bosque font-bold text-sm border-2 border-bosque/30 flex items-center gap-2 transition">
+            <span>⚙️</span>
+            <span>Ajustar Letra / Lengua / Voz</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sub-navegación de pestañas del Portal Vecinal -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 bg-humo-soft p-2 rounded-2xl border border-humo-border">
+        <button onclick="switchVecinoTab('entregas')" id="tab-vecino-entregas" class="vecino-tab-btn py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-bosque text-white shadow-sm flex items-center justify-center gap-2 transition">
+          <span>📦</span>
+          <span data-i18n="tab_entregas">Mis Entregas</span>
+        </button>
+        <button onclick="switchVecinoTab('mapa')" id="tab-vecino-mapa" class="vecino-tab-btn py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-humo-card text-slate-700 hover:bg-bosque-pale flex items-center justify-center gap-2 transition">
+          <span>🗺️</span>
+          <span data-i18n="tab_mapa">Centros de Acopio</span>
+        </button>
+        <button onclick="switchVecinoTab('diccionario')" id="tab-vecino-diccionario" class="vecino-tab-btn py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-humo-card text-slate-700 hover:bg-bosque-pale flex items-center justify-center gap-2 transition">
+          <span>📘</span>
+          <span data-i18n="tab_diccionario">Diccionario</span>
+        </button>
+        <button onclick="switchVecinoTab('chatbot')" id="tab-vecino-chatbot" class="vecino-tab-btn py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-humo-card text-slate-700 hover:bg-bosque-pale flex items-center justify-center gap-2 transition">
+          <span>🤖</span>
+          <span data-i18n="tab_chatbot">Asistente IA</span>
+        </button>
+      </div>
+
+      <!-- PESTAÑA 1.1: MIS ENTREGAS Y NOTIFICACIÓN DE PROCESAMIENTO -->
+      <div id="panel-vecino-entregas" class="space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          <!-- Columna izquierda: Notificaciones de Entrega Procesada con Mensaje de Motivación -->
+          <div class="lg:col-span-2 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="text-lg sm:text-xl font-extrabold text-bosque flex items-center gap-2">
+                <span>🔔</span>
+                <span>Notificaciones de Entregas Procesadas</span>
+              </h2>
+              <button onclick="simulateProcessedDelivery()" class="px-3.5 py-2 rounded-xl bg-madera hover:bg-madera-light text-white text-xs font-bold shadow-xs transition">
+                + Simular Entrega Procesada
+              </button>
+            </div>
+
+            <div id="vecino-notifications-list" class="space-y-4">
+              <!-- Renderizado dinámico por JS -->
+            </div>
+          </div>
+
+          <!-- Columna derecha: Solicitar Recojo a Casa / Registro rápido -->
+          <div class="card-humo bg-humo-card rounded-3xl p-5 sm:p-6 border border-humo-border shadow-sm h-fit">
+            <div class="flex items-center gap-2.5 mb-3">
+              <span class="w-10 h-10 rounded-xl bg-bosque text-white flex items-center justify-center text-lg">🏠</span>
+              <div>
+                <h3 class="font-extrabold text-bosque text-base">Programar Recojo a Casa</h3>
+                <p class="text-xs text-slate-500">Retiro gratuito en tu domicilio</p>
+              </div>
+            </div>
+
+            <form onsubmit="handlePickupRequest(event)" class="space-y-3.5 mt-4">
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Dirección de recojo</label>
+                <div class="flex gap-1.5">
+                  <input type="text" id="pickup-address" required placeholder="Ej. Av. La Marina 1420, San Miguel" class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2.5 text-sm focus:border-bosque focus:outline-none" />
+                  <button type="button" onclick="dictateIntoField('pickup-address')" class="voice-dictate-vecino hidden px-3 rounded-xl bg-madera text-white text-xs font-bold shrink-0" title="Dictar dirección">🎤</button>
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Materiales listos (limpios y secos)</label>
+                <div class="flex gap-1.5">
+                  <input type="text" id="pickup-materials" required placeholder="Ej. Botellas PET-1, cartón plegado y latas" class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2.5 text-sm focus:border-bosque focus:outline-none" />
+                  <button type="button" onclick="dictateIntoField('pickup-materials')" class="voice-dictate-vecino hidden px-3 rounded-xl bg-madera text-white text-xs font-bold shrink-0" title="Dictar materiales">🎤</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Fecha preferida</label>
+                  <input type="date" id="pickup-date" required class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2 text-sm focus:border-bosque focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 mb-1">Turno</label>
+                  <select id="pickup-shift" class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2 text-sm focus:border-bosque focus:outline-none">
+                    <option value="Mañana (8:00 - 12:00)">Mañana (8:00 - 12:00)</option>
+                    <option value="Tarde (14:00 - 18:00)">Tarde (14:00 - 18:00)</option>
+                  </select>
+                </div>
+              </div>
+
+              <button type="submit" class="w-full py-3 rounded-2xl bg-bosque hover:bg-bosque-light text-white font-bold text-sm border-b-4 border-madera transition">
+                Solicitar Recojo Municipal
+              </button>
+            </form>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- PESTAÑA 1.2: MAPA REALISTA DE CENTROS DE ACOPIO -->
+      <div id="panel-vecino-mapa" class="hidden space-y-5">
+        <div class="card-humo bg-humo-card rounded-3xl p-5 sm:p-6 border border-humo-border shadow-sm">
+          <div class="mb-4">
+            <h2 class="text-lg sm:text-xl font-extrabold text-bosque">Mapa Interactivo de Centros de Acopio</h2>
+            <p class="text-sm text-slate-600">Selecciona tu departamento, provincia y distrito para ubicar los puntos autorizados más cercanos.</p>
+          </div>
+
+          <!-- Selectores Jerárquicos en Cascada -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5 mb-5 bg-humo p-4 rounded-2xl border border-humo-border">
+            <div>
+              <label for="map-select-dept" class="block text-xs font-bold uppercase text-bosque mb-1">1. Departamento</label>
+              <select id="map-select-dept" onchange="onMapDeptChange()" class="w-full rounded-xl border-2 border-humo-border bg-white px-3 py-2.5 text-sm font-semibold focus:border-bosque focus:outline-none"></select>
+            </div>
+            <div>
+              <label for="map-select-prov" class="block text-xs font-bold uppercase text-bosque mb-1">2. Región / Provincia</label>
+              <select id="map-select-prov" onchange="onMapProvChange()" class="w-full rounded-xl border-2 border-humo-border bg-white px-3 py-2.5 text-sm font-semibold focus:border-bosque focus:outline-none"></select>
+            </div>
+            <div>
+              <label for="map-select-dist" class="block text-xs font-bold uppercase text-bosque mb-1">3. Ciudad / Distrito</label>
+              <select id="map-select-dist" onchange="onMapDistChange()" class="w-full rounded-xl border-2 border-humo-border bg-white px-3 py-2.5 text-sm font-semibold focus:border-bosque focus:outline-none"></select>
+            </div>
+          </div>
+
+          <!-- Contenedor del Mapa Leaflet + Listado Lateral -->
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div class="lg:col-span-2 rounded-2xl overflow-hidden border-2 border-bosque/30 shadow-inner bg-humo">
+              <div id="acopio-map"></div>
+            </div>
+
+            <div class="space-y-3 max-h-[410px] overflow-y-auto pr-1" id="map-centers-cards">
+              <!-- Tarjetas dinámicas de centros de acopio en el distrito -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 1.3: DICCIONARIO DE RESIDUOS Y RECICLAJE -->
+      <div id="panel-vecino-diccionario" class="hidden space-y-5">
+        <div class="card-humo bg-humo-card rounded-3xl p-5 sm:p-6 border border-humo-border shadow-sm">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+            <div>
+              <h2 class="text-lg sm:text-xl font-extrabold text-bosque">Diccionario Vecinal de Residuos y Códigos</h2>
+              <p class="text-sm text-slate-600">Comprende fácilmente qué significan PET-1, Polipropileno PP-5, RAEE y cómo prepararlos.</p>
+            </div>
+
+            <!-- Buscador con opción de dictado editable -->
+            <div class="flex gap-2 w-full md:w-96">
+              <input type="text" id="dict-search-input" oninput="renderDictionary()" placeholder="Buscar: PET-1, polipropileno, vidrio, pilas..." class="w-full rounded-xl border-2 border-humo-border bg-humo px-3.5 py-2.5 text-sm focus:border-bosque focus:outline-none" />
+              <button type="button" onclick="dictateIntoField('dict-search-input', renderDictionary)" class="voice-dictate-vecino hidden px-3.5 rounded-xl bg-madera text-white font-bold text-sm shrink-0" title="Dictar búsqueda">🎤</button>
+            </div>
+          </div>
+
+          <!-- Filtros de categoría -->
+          <div class="flex flex-wrap gap-2 mb-5" id="dict-category-filters">
+            <button onclick="setDictCategory('Todos')" class="dict-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-bosque text-white">Todos</button>
+            <button onclick="setDictCategory('Plásticos')" class="dict-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-humo text-slate-700 border border-humo-border">Plásticos</button>
+            <button onclick="setDictCategory('Papel y Cartón')" class="dict-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-humo text-slate-700 border border-humo-border">Papel y Cartón</button>
+            <button onclick="setDictCategory('Vidrio y Metales')" class="dict-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-humo text-slate-700 border border-humo-border">Vidrio y Metales</button>
+            <button onclick="setDictCategory('Especiales / RAEE')" class="dict-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-humo text-slate-700 border border-humo-border">Especiales / RAEE</button>
+          </div>
+
+          <div id="dictionary-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <!-- Tarjetas generadas dinámicamente -->
+          </div>
+        </div>
+      </div>
+
+      <!-- PESTAÑA 1.4: CHATBOT DE IA ASISTENTE ("ECOGUÍA CICLO URBANO") -->
+      <div id="panel-vecino-chatbot" class="hidden">
+        <div class="card-humo bg-humo-card rounded-3xl border border-humo-border shadow-sm overflow-hidden max-w-4xl mx-auto">
+          <!-- Cabecera Chatbot -->
+          <div class="bg-bosque text-white p-4 sm:p-5 flex items-center justify-between border-b-4 border-madera">
+            <div class="flex items-center gap-3">
+              <div class="w-11 h-11 rounded-2xl bg-humo text-bosque flex items-center justify-center text-2xl font-bold border-2 border-madera">🤖</div>
+              <div>
+                <h2 class="font-extrabold text-base sm:text-lg">EcoGuía IA · Asistente de Reciclaje</h2>
+                <p class="text-xs text-bosque-pale">Pregunta sobre cualquier envase, horario o centro de acopio</p>
+              </div>
+            </div>
+            <span class="text-xs bg-madera text-white px-2.5 py-1 rounded-full font-bold">En línea</span>
+          </div>
+
+          <!-- Preguntas rápidas sugeridas -->
+          <div class="bg-humo px-4 py-3 border-b border-humo-border flex flex-wrap gap-2">
+            <span class="text-xs font-bold text-slate-500 self-center mr-1">Sugerencias:</span>
+            <button onclick="sendQuickChat('¿Qué es el plástico PET-1 y cómo lo entrego?')" class="text-xs bg-white hover:bg-bosque-pale text-bosque font-semibold px-3 py-1.5 rounded-full border border-bosque/25 transition">¿Qué es PET-1?</button>
+            <button onclick="sendQuickChat('¿Cómo funciona el recojo a domicilio?')" class="text-xs bg-white hover:bg-bosque-pale text-bosque font-semibold px-3 py-1.5 rounded-full border border-bosque/25 transition">¿Cómo pido recojo en casa?</button>
+            <button onclick="sendQuickChat('¿Aceptan polipropileno PP-5 o envases de yogur?')" class="text-xs bg-white hover:bg-bosque-pale text-bosque font-semibold px-3 py-1.5 rounded-full border border-bosque/25 transition">Envases PP-5</button>
+          </div>
+
+          <!-- Historial de mensajes -->
+          <div id="chat-messages-box" class="p-4 sm:p-6 space-y-4 h-96 overflow-y-auto bg-humo/50">
+            <!-- Mensaje inicial de bienvenida -->
+          </div>
+
+          <!-- Barra de entrada con Dictado por Voz Editable -->
+          <div class="p-4 bg-white border-t border-humo-border">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <div class="flex-1 flex gap-2">
+                <input type="text" id="chat-user-input" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="Escribe o dicta tu consulta aquí (podrás editar el texto antes de enviar)..." class="w-full rounded-2xl border-2 border-humo-border bg-humo px-4 py-3 text-sm focus:border-bosque focus:outline-none" />
+                <button type="button" id="chat-dictate-btn" onclick="dictateIntoField('chat-user-input')" class="px-4 py-3 rounded-2xl bg-madera hover:bg-madera-light text-white font-bold text-sm flex items-center gap-1.5 shrink-0 transition" title="Dictar consulta y editar antes de enviar">
+                  <span>🎤</span>
+                  <span class="hidden sm:inline">Dictar</span>
+                </button>
+              </div>
+              <button type="button" onclick="sendChatMessage()" class="px-6 py-3 rounded-2xl bg-bosque hover:bg-bosque-light text-white font-bold text-sm border-b-4 border-madera transition">
+                Enviar ➤
+              </button>
+            </div>
+            <p class="text-[11px] text-slate-500 mt-1.5">
+              💡 Si usas el botón <strong>Dictar</strong>, el texto aparecerá en el cuadro para que puedas revisarlo o corregirlo antes de enviarlo.
+            </p>
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SEGMENTO 2: PERSONAL OPERATIVO (RECOJO Y ACOPIO)                    -->
+    <!-- =================================================================== -->
+    <section id="view-personal" class="hidden space-y-6">
+      
+      <!-- Banner Operativo + Botón Muy Visible de COMANDOS DE VOZ -->
+      <div class="card-humo bg-humo-card rounded-3xl p-5 sm:p-6 border-2 border-bosque/30 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2 mb-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider bg-bosque text-white px-3 py-1 rounded-full">Brigada Municipal · Operativo</span>
+            <span class="text-xs font-bold text-madera bg-madera-pale px-3 py-1 rounded-full">Confirmación por voz activa</span>
+          </div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-bosque">Panel de Recojo y Gestión de Acopio</h1>
+          <p class="text-sm text-slate-600 mt-1">
+            Todos los campos cuentan con <strong>dictado por voz editable</strong> y los comandos requieren confirmación antes de ejecutarse.
+          </p>
+        </div>
+
+        <!-- BOTÓN PROMINENTE DE COMANDOS DE VOZ -->
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <button id="personal-main-voice-btn" onclick="startVoiceCommandListener('personal')" class="px-6 py-4 rounded-2xl bg-madera hover:bg-madera-light text-white font-extrabold text-base sm:text-lg shadow-lg border-b-4 border-bosque flex items-center justify-center gap-3 transition transform hover:scale-[1.02]">
+            <span class="text-2xl">🎙️</span>
+            <div class="text-left leading-tight">
+              <span class="block">COMANDOS DE VOZ</span>
+              <span class="block text-[11px] font-medium text-madera-pale">Siempre con confirmación previa</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Barra de comandos rápidos de prueba (útil si el navegador no tiene micrófono) -->
+      <div class="bg-madera-pale border border-madera/30 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs font-bold text-madera">🗣️ Comandos de voz disponibles (o prueba simulación rápida):</span>
+        <div class="flex flex-wrap gap-2">
+          <button onclick="triggerVoiceConfirmation('Notificar llegada al domicilio')" class="text-xs bg-white hover:bg-bosque hover:text-white text-bosque font-bold px-3 py-1.5 rounded-xl border border-madera/30 transition">
+            "Notificar llegada"
+          </button>
+          <button onclick="triggerVoiceConfirmation('Enviar constancia de ausencia')" class="text-xs bg-white hover:bg-bosque hover:text-white text-bosque font-bold px-3 py-1.5 rounded-xl border border-madera/30 transition">
+            "Enviar constancia de ausencia"
+          </button>
+          <button onclick="triggerVoiceConfirmation('Activar envío automático')" class="text-xs bg-white hover:bg-bosque hover:text-white text-bosque font-bold px-3 py-1.5 rounded-xl border border-madera/30 transition">
+            "Activar envío automático"
+          </button>
+          <button onclick="triggerVoiceConfirmation('Abrir cuenta de acopio')" class="text-xs bg-white hover:bg-bosque hover:text-white text-bosque font-bold px-3 py-1.5 rounded-xl border border-madera/30 transition">
+            "Abrir cuenta de acopio"
+          </button>
+        </div>
+      </div>
+
+      <!-- Pestañas del Segmento 2 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-humo-soft p-2 rounded-2xl border border-humo-border">
+        <button onclick="switchPersonalTab('ruta')" id="tab-personal-ruta" class="py-3.5 px-5 rounded-xl font-extrabold text-sm bg-bosque text-white shadow-sm flex items-center justify-center gap-2 transition">
+          <span>🚚</span>
+          <span>Recojo a Domicilio y Constancias de Ausencia</span>
+        </button>
+        <button onclick="switchPersonalTab('acopio')" id="tab-personal-acopio" class="py-3.5 px-5 rounded-xl font-extrabold text-sm bg-humo-card text-slate-700 hover:bg-bosque-pale flex items-center justify-center gap-2 transition">
+          <span>🏭</span>
+          <span>Cuenta de Acopio Simplificada</span>
+        </button>
+      </div>
+
+      <!-- SUB-VISTA 2.1: RECOJO A DOMICILIO, NOTIFICACIÓN DE LLEGADA Y CONSTANCIA -->
+      <div id="panel-personal-ruta" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        
+        <!-- Lista de Paradas de Recojo (2 columnas) -->
+        <div class="lg:col-span-2 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h2 class="text-lg font-extrabold text-bosque">Paradas de Recojo Asignadas Hoy</h2>
+            <!-- Filtro de ruta con dictado editable -->
+            <div class="flex gap-1.5 w-full sm:w-72">
+              <input type="text" id="personal-route-filter" oninput="renderPickupStops()" placeholder="Filtrar vecino o dirección..." class="w-full rounded-xl border border-humo-border bg-white px-3 py-2 text-xs focus:border-bosque focus:outline-none" />
+              <button type="button" onclick="dictateIntoField('personal-route-filter', renderPickupStops)" class="px-3 rounded-xl bg-madera text-white text-xs font-bold shrink-0" title="Dictar filtro">🎤</button>
+            </div>
+          </div>
+
+          <div id="personal-stops-list" class="space-y-4">
+            <!-- Renderizado dinámico de paradas -->
+          </div>
+        </div>
+
+        <!-- Configuración de Notificación de Llegada y Constancia Automática + Emisión Manual -->
+        <div class="space-y-5">
+          <!-- Panel de Configuración de Constancias -->
+          <div class="card-humo bg-humo-card rounded-3xl p-5 border-2 border-madera/40 shadow-sm">
+            <h3 class="font-extrabold text-bosque text-base flex items-center gap-2 mb-3">
+              <span>⚙️</span>
+              <span>Configuración de Aviso y Ausencia</span>
+            </h3>
+            <p class="text-xs text-slate-600 mb-4">
+              Evita esperas innecesarias en ruta cuando el vecino no responde al llamado.
+            </p>
+
+            <div class="space-y-3.5">
+              <label class="flex items-center justify-between p-3 rounded-2xl bg-humo border border-humo-border cursor-pointer">
+                <div>
+                  <span class="block text-xs font-extrabold text-bosque">Envío automático de constancia</span>
+                  <span class="block text-[11px] text-slate-500">Si no responde al terminar el tiempo</span>
+                </div>
+                <input type="checkbox" id="auto-absence-toggle" onchange="updateAbsenceConfig()" checked class="w-5 h-5 accent-bosque rounded" />
+              </label>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Tiempo de espera tras notificar llegada</label>
+                <select id="absence-wait-seconds" onchange="updateAbsenceConfig()" class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2 text-sm font-semibold">
+                  <option value="10">10 segundos (Demo rápida)</option>
+                  <option value="180" selected>3 minutos (Estándar urbano)</option>
+                  <option value="300">5 minutos (Zona residencial)</option>
+                  <option value="600">10 minutos (Adulto mayor / Asistido)</option>
+                </select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">Texto base de la constancia (Dictable y editable)</label>
+                <div class="flex gap-1.5">
+                  <textarea id="absence-template-text" rows="2" class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2 text-xs focus:border-bosque focus:outline-none">La brigada de Ciclo Urbano acudió al domicilio en el horario programado sin obtener respuesta. Se deja constancia digital de visita.</textarea>
+                  <button type="button" onclick="dictateIntoField('absence-template-text')" class="px-3 rounded-xl bg-madera text-white text-xs font-bold self-start py-2.5 shrink-0" title="Dictar plantilla">🎤</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Historial de Constancias Emitidas -->
+          <div class="card-humo bg-humo-card rounded-3xl p-5 border border-humo-border shadow-sm">
+            <h3 class="font-extrabold text-madera text-sm uppercase tracking-wider mb-3">
+              📄 Constancias de Ausencia Emitidas
+            </h3>
+            <div id="absence-receipts-log" class="space-y-2.5 max-h-64 overflow-y-auto">
+              <!-- Constancias emitidas -->
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- SUB-VISTA 2.2: CUENTA DE ACOPIO SIMPLIFICADA -->
+      <div id="panel-personal-acopio" class="hidden space-y-6">
+        <div class="card-humo bg-humo-card rounded-3xl p-5 sm:p-6 border border-humo-border shadow-sm">
+          <div class="mb-4">
+            <h2 class="text-lg sm:text-xl font-extrabold text-bosque">Cuenta de Acopio Simplificada</h2>
+            <p class="text-sm text-slate-600">Selecciona la ubicación y el centro de acopio para visualizar su estado e ingresar cargas.</p>
+          </div>
+
+          <!-- Selectores en Cascada idénticos al mapa + Selector de Centro de Acopio -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 bg-humo p-4 rounded-2xl border border-humo-border mb-6">
+            <div>
+              <label class="block text-xs font-bold uppercase text-bosque mb-1">1. Departamento</label>
+              <select id="acopio-select-dept" onchange="onAcopioDeptChange()" class="w-full rounded-xl border-2 border-humo-border bg-white px-3 py-2.5 text-sm font-semibold"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-bosque mb-1">2. Región / Provincia</label>
+              <select id="acopio-select-prov" onchange="onAcopioProvChange()" class="w-full rounded-xl border-2 border-humo-border bg-white px-3 py-2.5 text-sm font-semibold"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-bosque mb-1">3. Ciudad / Distrito</label>
+              <select id="acopio-select-dist" onchange="onAcopioDistChange()" class="w-full rounded-xl border-2 border-humo-border bg-white px-3 py-2.5 text-sm font-semibold"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold uppercase text-madera mb-1">4. Cuenta de Acopio</label>
+              <select id="acopio-select-center" onchange="renderAcopioAccountDetails()" class="w-full rounded-xl border-2 border-madera bg-white px-3 py-2.5 text-sm font-extrabold text-bosque"></select>
+            </div>
+          </div>
+
+          <!-- Detalle Simplificado de la Cuenta de Acopio Seleccionada -->
+          <div id="acopio-account-dashboard" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <!-- Renderizado dinámico -->
+          </div>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- =================================================================== -->
+    <!-- SEGMENTO 3: CONFIGURACIÓN Y ACCESIBILIDAD (APOYO DE TERCEROS)       -->
+    <!-- =================================================================== -->
+    <section id="view-configuracion" class="hidden space-y-6">
+      
+      <div class="card-humo bg-humo-card rounded-3xl p-5 sm:p-6 border-2 border-madera/40 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <span class="inline-block text-xs font-extrabold uppercase tracking-wider bg-madera text-white px-3 py-1 rounded-full mb-1">
+            Accesibilidad · Lenguas Originarias · Voz
+          </span>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-bosque">Configuración y Apoyo de Terceros</h1>
+          <p class="text-sm text-slate-600 mt-1">
+            Personaliza el tamaño de letra, elige tu lengua originaria con variante regional y activa los comandos de voz.
+          </p>
+        </div>
+        <button onclick="navigateTo('vecino')" class="px-5 py-3 rounded-2xl bg-bosque hover:bg-bosque-light text-white font-bold text-sm border-b-4 border-madera shrink-0 transition">
+          Guardar e Ir al Portal →
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- 1. TAMAÑO DE LETRA (MÚLTIPLES OPCIONES) -->
+        <div class="card-humo bg-humo-card rounded-3xl p-6 border border-humo-border shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-bosque-pale text-bosque flex items-center justify-center text-xl font-extrabold">Aa</div>
+            <div>
+              <h2 class="text-lg font-extrabold text-bosque">1. Tamaño de Letra</h2>
+              <p class="text-xs text-slate-500">Elige entre 5 niveles de lectura cómoda en toda la plataforma</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            <button onclick="setFontScale(1, this)" data-scale="1" class="font-scale-btn py-3 px-3 rounded-2xl border-2 border-bosque bg-bosque text-white font-bold text-xs transition">
+              Normal (100%)
+            </button>
+            <button onclick="setFontScale(1.12, this)" data-scale="1.12" class="font-scale-btn py-3 px-3 rounded-2xl border-2 border-humo-border bg-humo text-slate-800 font-bold text-sm transition">
+              Mediano (112%)
+            </button>
+            <button onclick="setFontScale(1.25, this)" data-scale="1.25" class="font-scale-btn py-3 px-3 rounded-2xl border-2 border-humo-border bg-humo text-slate-800 font-bold text-base transition">
+              Grande (125%)
+            </button>
+            <button onclick="setFontScale(1.38, this)" data-scale="1.38" class="font-scale-btn py-3 px-3 rounded-2xl border-2 border-humo-border bg-humo text-slate-800 font-bold text-lg transition">
+              Extra Grande (138%)
+            </button>
+            <button onclick="setFontScale(1.5, this)" data-scale="1.5" class="font-scale-btn py-3 px-3 rounded-2xl border-2 border-humo-border bg-humo text-slate-800 font-bold text-lg sm:col-span-2 transition">
+              Máximo Legible (150%)
+            </button>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-humo border border-humo-border">
+            <p class="text-xs font-bold text-madera uppercase mb-1">Vista previa del texto:</p>
+            <p class="text-slate-800 font-medium">
+              "Tu entrega de botellas PET-1 y cartón fue procesada con éxito. ¡Gracias por cuidar nuestro barrio!"
+            </p>
+          </div>
+        </div>
+
+        <!-- 2. LENGUAS ORIGINARIAS Y VARIANTES REGIONALES -->
+        <div class="card-humo bg-humo-card rounded-3xl p-6 border border-humo-border shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-madera-pale text-madera flex items-center justify-center text-xl">🗣️</div>
+            <div>
+              <h2 class="text-lg font-extrabold text-bosque">2. Lenguas Originarias y Variante</h2>
+              <p class="text-xs text-slate-500">Selecciona tu idioma y la variedad geográfica correspondiente</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label for="config-lang-select" class="block text-xs font-bold uppercase text-bosque mb-1">Lengua Originaria / Idioma</label>
+              <select id="config-lang-select" onchange="onLanguageChange()" class="w-full rounded-xl border-2 border-humo-border bg-humo px-3 py-3 text-sm font-bold focus:border-bosque focus:outline-none">
+                <option value="es">Español (Oficial)</option>
+                <option value="qu">Quechua (Runasimi)</option>
+                <option value="ay">Aimara (Aymar aru)</option>
+                <option value="ash">Asháninka</option>
+                <option value="aw">Awajún</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="config-variant-select" class="block text-xs font-bold uppercase text-madera mb-1">Variante Regional / Lugar</label>
+              <select id="config-variant-select" onchange="applyLanguageVariant()" class="w-full rounded-xl border-2 border-madera/50 bg-humo px-3 py-3 text-sm font-bold focus:border-madera focus:outline-none">
+                <!-- Opciones dinámicas según lengua -->
+              </select>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-2xl bg-bosque-pale border border-bosque/20">
+            <span class="text-xs font-extrabold text-bosque uppercase block mb-1">Saludo y mensaje adaptado:</span>
+            <p id="lang-preview-greeting" class="text-base font-extrabold text-bosque">¡Bienvenido/a a Ciclo Urbano!</p>
+            <p id="lang-preview-motivate" class="text-xs text-slate-700 mt-1">Sigamos cuidando nuestra madre tierra separando los residuos.</p>
+          </div>
+        </div>
+
+        <!-- 3. ACTIVACIÓN DE COMANDOS DE VOZ Y LECTURA AUDITIVA -->
+        <div class="card-humo bg-humo-card rounded-3xl p-6 border border-humo-border shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-madera text-white flex items-center justify-center text-xl">🎙️</div>
+            <div>
+              <h2 class="text-lg font-extrabold text-bosque">3. Comandos de Voz y Guía Auditiva</h2>
+              <p class="text-xs text-slate-500">Controla la aplicación hablando y escucha las notificaciones</p>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <label class="flex items-center justify-between p-3.5 rounded-2xl bg-humo border-2 border-humo-border cursor-pointer hover:border-bosque transition">
+              <div>
+                <span class="block text-sm font-extrabold text-bosque">Activar Comandos de Voz en Portal</span>
+                <span class="block text-xs text-slate-500">Muestra el botón de voz y micrófonos de dictado editable</span>
+              </div>
+              <input type="checkbox" id="config-voice-enabled" onchange="toggleCitizenVoiceFeatures()" class="w-6 h-6 accent-bosque" />
+            </label>
+
+            <label class="flex items-center justify-between p-3.5 rounded-2xl bg-humo border-2 border-humo-border cursor-pointer hover:border-bosque transition">
+              <div>
+                <span class="block text-sm font-extrabold text-bosque">Lectura en Voz Alta (Síntesis de Voz)</span>
+                <span class="block text-xs text-slate-500">Lee automáticamente notificaciones y respuestas del chatbot</span>
+              </div>
+              <input type="checkbox" id="config-tts-enabled" onchange="toggleTTSFeature()" class="w-6 h-6 accent-bosque" />
+            </label>
+
+            <button type="button" onclick="speakText('Hola, la lectura en voz alta de Ciclo Urbano está funcionando correctamente.')" class="w-full py-2.5 px-4 rounded-xl bg-madera-pale hover:bg-madera text-madera hover:text-white font-bold text-xs border border-madera/30 transition">
+              🔊 Probar Lectura en Voz Alta ahora
+            </button>
+          </div>
+        </div>
+
+        <!-- 4. OPCIONES DE APOYO PARA FAMILIAR / CUIDADOR -->
+        <div class="card-humo bg-humo-card rounded-3xl p-6 border border-humo-border shadow-sm space-y-4">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-2xl bg-bosque text-white flex items-center justify-center text-xl">🤝</div>
+            <div>
+              <h2 class="text-lg font-extrabold text-bosque">4. Apoyo de Terceros y Visualización</h2>
+              <p class="text-xs text-slate-500">Facilita el uso acompañado por un familiar o asistente</p>
+            </div>
+          </div>
+
+          <div class="space-y-3">
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-humo border border-humo-border cursor-pointer">
+              <div>
+                <span class="block text-xs font-extrabold text-bosque">Botones de área táctil ampliada</span>
+                <span class="block text-[11px] text-slate-500">Aumenta el alto y espaciado de todos los botones</span>
+              </div>
+              <input type="checkbox" id="config-large-targets" onchange="toggleLargeTargets()" class="w-5 h-5 accent-bosque" />
+            </label>
+
+            <label class="flex items-center justify-between p-3 rounded-2xl bg-humo border border-humo-border cursor-pointer">
+              <div>
+                <span class="block text-xs font-extrabold text-bosque">Bordes de alto contraste ecológico</span>
+                <span class="block text-[11px] text-slate-500">Resalta contornos en Verde Bosque</span>
+              </div>
+              <input type="checkbox" id="config-high-contrast" onchange="toggleHighContrast()" class="w-5 h-5 accent-bosque" />
+            </label>
+
+            <div>
+              <label class="block text-xs font-bold text-slate-700 mb-1">Nombre y contacto de persona de apoyo (Dictable y editable)</label>
+              <div class="flex gap-2">
+                <input type="text" id="config-caregiver-info" placeholder="Ej. María Quispe (Hija) - 987 654 321" class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2.5 text-sm focus:border-bosque focus:outline-none" />
+                <button type="button" onclick="dictateIntoField('config-caregiver-info')" class="px-3.5 rounded-xl bg-madera text-white font-bold text-xs shrink-0" title="Dictar contacto de apoyo">🎤 Dictar</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- PIE DE PÁGINA                                                         -->
+  <!-- ===================================================================== -->
+  <footer class="bg-bosque-dark text-bosque-pale border-t-4 border-madera mt-12">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs">
+      <div class="flex items-center gap-2">
+        <span class="font-extrabold text-white text-sm">Ciclo Urbano</span>
+        <span>·</span>
+        <span>Iniciativa Municipal-Vecinal de Recuperación de Residuos</span>
+      </div>
+      <div class="text-center sm:text-right opacity-85">
+        Diseño accesible · 60% Blanco Humo · 30% Verde Bosque · 10% Marrón Madera
+      </div>
+    </div>
+  </footer>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+
+  <!-- ===================================================================== -->
+  <!-- LÓGICA DE APLICACIÓN (JAVASCRIPT INTEGRADO)                           -->
+  <!-- ===================================================================== -->
+  <script>
+    /* -----------------------------------------------------------------------
+       1. ESTADO GLOBAL DE LA APLICACIÓN
+       ----------------------------------------------------------------------- */
+    const AppState = {
+      currentView: 'inicio',
+      userSegment: null, // 'vecino' | 'asistido' | 'personal'
+      vecinoTab: 'entregas',
+      personalTab: 'ruta',
+      dictCategory: 'Todos',
+      fontScale: 1,
+      language: 'es',
+      variant: 'es_pe',
+      voiceEnabledForCitizen: false,
+      ttsEnabled: false,
+      autoAbsenceEnabled: true,
+      absenceWaitSeconds: 180,
+      pendingVoiceAction: null,
+      activeTimers: {},
+      mapInstance: null,
+      mapMarkersLayer: null
+    };
+
+    /* -----------------------------------------------------------------------
+       2. BASE DE DATOS DE UBICACIONES Y CENTROS DE ACOPIO REALISTAS
+       ----------------------------------------------------------------------- */
+    const LOCATIONS_DATA = {
+      "Lima": {
+        "Lima Metropolitana": {
+          "San Miguel": {
+            coords: [-12.0776, -77.0825],
+            zoom: 14,
+            centers: [
+              {
+                id: "LIM-SM-01",
+                name: "Centro de Acopio Parque Media Luna",
+                address: "Jr. Federico Gallese 420, San Miguel",
+                lat: -12.0812,
+                lng: -77.0864,
+                hours: "Lun a Sáb · 8:00 AM - 6:00 PM",
+                status: "Abierto",
+                manager: "Carlos Mendoza",
+                capacityPct: 68,
+                materials: ["PET-1", "PP-5", "Cartón", "Vidrio", "Aluminio"],
+                inventory: { "PET-1": 420, "PP-5": 185, "Cartón": 610, "Vidrio": 290, "Aluminio": 95 }
+              },
+              {
+                id: "LIM-SM-02",
+                name: "Punto Verde Av. La Marina",
+                address: "Av. La Marina Cdra. 22 (Cruce Universitaria), San Miguel",
+                lat: -12.0751,
+                lng: -77.0789,
+                hours: "Mar a Dom · 9:00 AM - 5:00 PM",
+                status: "Abierto",
+                manager: "Lucía Paredes",
+                capacityPct: 45,
+                materials: ["PET-1", "PEAD-2", "Papel Blanco", "RAEE"],
+                inventory: { "PET-1": 310, "PP-5": 110, "Cartón": 340, "Vidrio": 150, "Aluminio": 62 }
+              }
+            ]
+          },
+          "Miraflores": {
+            coords: [-12.1191, -77.0301],
+            zoom: 14,
+            centers: [
+              {
+                id: "LIM-MI-01",
+                name: "Estación Vecinal Parque Reducto N° 2",
+                address: "Calle Ramón Ribeyro 490, Miraflores",
+                lat: -12.1256,
+                lng: -77.0245,
+                hours: "Lun a Dom · 8:00 AM - 7:00 PM",
+                status: "Abierto",
+                manager: "Jorge Salazar",
+                capacityPct: 74,
+                materials: ["PET-1", "PP-5", "Tetra Pak", "Vidrio", "Cartón"],
+                inventory: { "PET-1": 540, "PP-5": 230, "Cartón": 720, "Vidrio": 410, "Aluminio": 120 }
+              }
+            ]
+          },
+          "Santiago de Surco": {
+            coords: [-12.1416, -76.9918],
+            zoom: 14,
+            centers: [
+              {
+                id: "LIM-SU-01",
+                name: "Planta Municipal Voces por el Clima",
+                address: "Av. Los Castillos Cdra. 3, Santiago de Surco",
+                lat: -12.1489,
+                lng: -76.9962,
+                hours: "Lun a Sáb · 8:00 AM - 6:00 PM",
+                status: "Abierto",
+                manager: "Elena Chávez",
+                capacityPct: 81,
+                materials: ["PET-1", "PEAD-2", "PP-5", "Cartón", "Vidrio", "RAEE"],
+                inventory: { "PET-1": 890, "PP-5": 360, "Cartón": 1120, "Vidrio": 530, "Aluminio": 180 }
+              }
+            ]
+          }
+        }
+      },
+      "Cusco": {
+        "Cusco": {
+          "Wanchaq": {
+            coords: [-13.5249, -71.9632],
+            zoom: 14,
+            centers: [
+              {
+                id: "CUS-WA-01",
+                name: "Centro de Acopio Qosqo Limpio - Wanchaq",
+                address: "Av. Tomasa Tito Condemayta 610, Wanchaq",
+                lat: -13.5265,
+                lng: -71.9615,
+                hours: "Lun a Sáb · 8:00 AM - 5:30 PM",
+                status: "Abierto",
+                manager: "Mateo Huamán",
+                capacityPct: 52,
+                materials: ["PET-1", "PP-5", "Cartón", "Vidrio"],
+                inventory: { "PET-1": 380, "PP-5": 145, "Cartón": 490, "Vidrio": 210, "Aluminio": 74 }
+              }
+            ]
+          },
+          "San Sebastián": {
+            coords: [-13.5332, -71.9345],
+            zoom: 14,
+            centers: [
+              {
+                id: "CUS-SS-01",
+                name: "Punto Ecológico Plaza San Sebastián",
+                address: "Prolongación Av. La Cultura 1820, San Sebastián",
+                lat: -13.5348,
+                lng: -71.9321,
+                hours: "Lun a Vie · 8:30 AM - 5:00 PM",
+                status: "Abierto",
+                manager: "Rosa Condori",
+                capacityPct: 39,
+                materials: ["PET-1", "Cartón", "Aluminio"],
+                inventory: { "PET-1": 240, "PP-5": 90, "Cartón": 310, "Vidrio": 115, "Aluminio": 55 }
+              }
+            ]
+          }
+        }
+      },
+      "Ayacucho": {
+        "Huamanga": {
+          "Ayacucho Centro": {
+            coords: [-13.1588, -74.2239],
+            zoom: 14,
+            centers: [
+              {
+                id: "AYA-HU-01",
+                name: "Centro Vecinal Huamanga Verde",
+                address: "Jr. 28 de Julio 345, Huamanga",
+                lat: -13.1602,
+                lng: -74.2221,
+                hours: "Lun a Sáb · 8:00 AM - 5:00 PM",
+                status: "Abierto",
+                manager: "Néstor Palomino",
+                capacityPct: 61,
+                materials: ["PET-1", "PP-5", "Cartón", "Vidrio", "Aluminio"],
+                inventory: { "PET-1": 330, "PP-5": 140, "Cartón": 420, "Vidrio": 195, "Aluminio": 68 }
+              }
+            ]
+          }
+        }
+      },
+      "Arequipa": {
+        "Arequipa": {
+          "Yanahuara": {
+            coords: [-16.3886, -71.5419],
+            zoom: 14,
+            centers: [
+              {
+                id: "ARE-YA-01",
+                name: "EcoPunto Mirador de Yanahuara",
+                address: "Calle Miguel Grau 214, Yanahuara",
+                lat: -16.3875,
+                lng: -71.5428,
+                hours: "Lun a Sáb · 8:00 AM - 6:00 PM",
+                status: "Abierto",
+                manager: "Valeria Zeballos",
+                capacityPct: 57,
+                materials: ["PET-1", "PEAD-2", "Vidrio", "Cartón"],
+                inventory: { "PET-1": 460, "PP-5": 175, "Cartón": 530, "Vidrio": 340, "Aluminio": 88 }
+              }
+            ]
+          }
+        }
+      }
+    };
+
+    /* -----------------------------------------------------------------------
+       3. NOTIFICACIONES DE ENTREGA PROCESADA Y MENSAJES DE MOTIVACIÓN
+       ----------------------------------------------------------------------- */
+    const MOTIVATION_MESSAGES = [
+      "🌱 ¡Excelente trabajo, vecino/a! Con tu entrega evitaste que este plástico llegue a ríos o rellenos. Cada botella suma para un barrio más limpio.",
+      "🌳 ¡Tu compromiso transforma nuestra comunidad! Gracias a tu separación ordenada, hoy tenemos más materia prima limpia para nuevos productos.",
+      "💚 ¡Sigue así! Eres parte fundamental de Ciclo Urbano. Tu ejemplo inspira a más familias de tu cuadra a reciclar correctamente.",
+      "🌍 ¡Aporte verificado con éxito! Redujiste emisiones de CO₂ y apoyaste directamente el trabajo digno de nuestros recicladores vecinales."
+    ];
+
+    let citizenNotifications = [
+      {
+        id: "ENT-2026-089",
+        date: "Hoy · 08:15 AM",
+        modality: "Recojo a Domicilio",
+        center: "Ruta Vecinal San Miguel",
+        items: "Botellas PET-1 (3.4 kg), Cartón corrugado (4.2 kg), Latas aluminio (0.8 kg)",
+        totalKg: 8.4,
+        points: 84,
+        motivation: MOTIVATION_MESSAGES[0]
+      },
+      {
+        id: "ENT-2026-074",
+        date: "08 Dic 2026 · 04:30 PM",
+        modality: "Entrega en Centro de Acopio",
+        center: "Centro de Acopio Parque Media Luna",
+        items: "Envases Polipropileno PP-5 (1.9 kg), Frascos de vidrio (3.1 kg)",
+        totalKg: 5.0,
+        points: 50,
+        motivation: MOTIVATION_MESSAGES[1]
+      }
+    ];
+
+    /* -----------------------------------------------------------------------
+       4. DICCIONARIO TÉCNICO DE RESIDUOS
+       ----------------------------------------------------------------------- */
+    const DICTIONARY_ITEMS = [
+      {
+        term: "PET-1 (Tereftalato de Polietileno)",
+        category: "Plásticos",
+        badge: "Código ♳ 1 · Muy Reciclable",
+        accepted: true,
+        definition: "Plástico transparente, ligero y resistente usado principalmente en botellas de agua, gaseosas y aceites.",
+        examples: "Botellas de bebidas, envases transparentes de jugos.",
+        howToDeliver: "Vaciar líquido, enjuagar ligeramente, aplastar y colocar la tapa."
+      },
+      {
+        term: "PP-5 (Polipropileno)",
+        category: "Plásticos",
+        badge: "Código ♷ 5 · Reciclable",
+        accepted: true,
+        definition: "Plástico rígido y resistente al calor. Muy valorado en Ciclo Urbano cuando se entrega limpio y sin restos de comida.",
+        examples: "Vasos de yogur, tápers, tapas de botellas, baldes pequeños, envases de mantequilla.",
+        howToDeliver: "Lavar para quitar grasa o lácteos, secar y apilar."
+      },
+      {
+        term: "PEAD / HDPE-2 (Polietileno de Alta Densidad)",
+        category: "Plásticos",
+        badge: "Código ♴ 2 · Muy Reciclable",
+        accepted: true,
+        definition: "Plástico opaco y más grueso que resiste productos químicos y de limpieza.",
+        examples: "Envases de champú, detergente líquido, lejía, galoneras de leche.",
+        howToDeliver: "Enjuagar bien, escurrir y aplastar si es posible."
+      },
+      {
+        term: "PVC-3 (Policloruro de Vinilo)",
+        category: "Plásticos",
+        badge: "Código ♵ 3 · Acopio Especial",
+        accepted: false,
+        definition: "Plástico usado en tuberías y cables. No se mezcla con botellas domésticas porque requiere tratamiento industrial específico.",
+        examples: "Tubos de agua, canaletas, mangueras rígidas.",
+        howToDeliver: "No colocar en la bolsa vecinal común; consultar punto de obra municipal."
+      },
+      {
+        term: "Cartón Corrugado y Papel Blanco",
+        category: "Papel y Cartón",
+        badge: "Fibra Limpia · Reciclable",
+        accepted: true,
+        definition: "Material celulósico de alta recuperación siempre que no esté mojado ni manchado con aceite.",
+        examples: "Cajas de encomiendas, cuadernos usados, hojas bond, periódicos.",
+        howToDeliver: "Desarmar y doblar las cajas para ahorrar espacio; mantener completamente seco."
+      },
+      {
+        term: "Tetra Pak (Envase Multicapa)",
+        category: "Papel y Cartón",
+        badge: "Cartón + Polietileno + Aluminio",
+        accepted: true,
+        definition: "Envase compuesto por capas que protegen alimentos líquidos. Se separan sus fibras en plantas especializadas.",
+        examples: "Cajas de leche, jugos en caja, puré de tomate.",
+        howToDeliver: "Abrir las puntas, enjuagar por dentro, escurrir y aplastar."
+      },
+      {
+        term: "Vidrio (Botellas y Frascos)",
+        category: "Vidrio y Metales",
+        badge: "100% Reciclable Infinitamente",
+        accepted: true,
+        definition: "Material que puede fundirse infinitas veces sin perder calidad ni pureza.",
+        examples: "Botellas de jugo, frascos de café, mermelada o conservas.",
+        howToDeliver: "Entregar entero (no roto si es posible), limpio y sin tapas metálicas."
+      },
+      {
+        term: "Aluminio y Hojalata",
+        category: "Vidrio y Metales",
+        badge: "Metal · Alta Recuperación",
+        accepted: true,
+        definition: "Metales ligeros cuya recuperación ahorra hasta 95% de energía frente a su extracción minera.",
+        examples: "Latas de gaseosa, latas de atún o conservas limpias.",
+        howToDeliver: "Enjuagar restos de alimento, secar y aplastar latas de aluminio."
+      },
+      {
+        term: "RAEE (Residuos de Aparatos Eléctricos)",
+        category: "Especiales / RAEE",
+        badge: "Manejo Seguro · Punto Autorizado",
+        accepted: true,
+        definition: "Equipos electrónicos en desuso que contienen metales valiosos y componentes que no deben ir a la basura común.",
+        examples: "Celulares malogrados, cargadores, teclados, licuadoras pequeñas, pilas.",
+        howToDeliver: "Entregar únicamente en Centros de Acopio habilitados con contenedor RAEE."
+      }
+    ];
+
+    /* -----------------------------------------------------------------------
+       5. PARADAS DE RECOJO Y CONSTANCIAS (SEGMENTO 2: PERSONAL OPERATIVO)
+       ----------------------------------------------------------------------- */
+    let personalStops = [
+      {
+        id: "STOP-101",
+        neighbor: "Sra. Carmen Rosa Villegas",
+        address: "Jr. Libertad 340, Dpto. 201 - San Miguel",
+        materials: "2 bolsas de PET-1 y 4 cajas de cartón plegadas",
+        window: "08:30 - 09:00 AM",
+        status: "pending", // pending | notified | absent | collected
+        waitRemaining: 0
+      },
+      {
+        id: "STOP-102",
+        neighbor: "Sr. Alberto Mendoza (Adulto Mayor)",
+        address: "Calle Los Tulipanes 118 - San Miguel",
+        materials: "Envases PP-5, frascos de vidrio y latas",
+        window: "09:00 - 09:30 AM",
+        status: "pending",
+        waitRemaining: 0
+      },
+      {
+        id: "STOP-103",
+        neighbor: "Familia Torres Huamán",
+        address: "Av. Universitaria 890 - San Miguel",
+        materials: "Cartón limpio y botellas PEAD-2",
+        window: "09:30 - 10:00 AM",
+        status: "collected",
+        waitRemaining: 0
+      }
+    ];
+
+    let absenceReceipts = [
+      {
+        code: "CONST-0412",
+        time: "08:05 AM",
+        neighbor: "Sr. Luis Paredes",
+        address: "Calle Bolognesi 512",
+        mode: "Automática",
+        note: "La brigada de Ciclo Urbano acudió al domicilio en el horario programado sin obtener respuesta."
+      }
+    ];
+
+    /* -----------------------------------------------------------------------
+       6. LENGUAS ORIGINARIAS Y VARIANTES REGIONALES (SEGMENTO 3)
+       ----------------------------------------------------------------------- */
+    const LANGUAGE_VARIANTS = {
+      es: [
+        { id: "es_pe", label: "Español Peruano (Estándar)" }
+      ],
+      qu: [
+        { id: "qu_cusco", label: "Quechua Cusco-Collao (Cusco / Puno)" },
+        { id: "qu_ayacucho", label: "Quechua Ayacucho-Chanka (Ayacucho / Huancavelica)" },
+        { id: "qu_ancash", label: "Quechua Áncash-Huaylas (Áncash)" },
+        { id: "qu_junin", label: "Quechua Junín-Wanka (Valle del Mantaro)" },
+        { id: "qu_cajamarca", label: "Quechua Cajamarca-Cañaris (Norte)" }
+      ],
+      ay: [
+        { id: "ay_puno", label: "Aimara Altiplano (Puno / Lago Titicaca)" },
+        { id: "ay_sur", label: "Aimara Sur (Moquegua / Tacna)" }
+      ],
+      ash: [
+        { id: "ash_selva", label: "Asháninka Selva Central (Satipo / Chanchamayo)" }
+      ],
+      aw: [
+        { id: "aw_amazonas", label: "Awajún Alto Marañón (Amazonas)" }
+      ]
+    };
+
+    const TRANSLATIONS = {
+      es_pe: {
+        nav_inicio: "Inicio",
+        nav_vecino: "Portal Vecinal",
+        nav_personal: "Personal",
+        nav_config: "Configuración",
+        greeting_tag: "Bienvenido/a Vecino/a",
+        vecino_title: "Portal Vecinal Ciclo Urbano",
+        tab_entregas: "Mis Entregas",
+        tab_mapa: "Centros de Acopio",
+        tab_diccionario: "Diccionario",
+        tab_chatbot: "Asistente IA",
+        preview_greeting: "¡Bienvenido/a a Ciclo Urbano!",
+        preview_motivate: "Sigamos cuidando nuestra ciudad separando los residuos limpios y secos."
+      },
+      qu_cusco: {
+        nav_inicio: "Qallariy",
+        nav_vecino: "Llaqtamasi",
+        nav_personal: "Llank'aqkuna",
+        nav_config: "Allichay",
+        greeting_tag: "Allinllachu Llaqtamasi · Quechua Cusco-Collao",
+        vecino_title: "Ciclo Urbano · Llaqtamasiq Wasin",
+        tab_entregas: "Apachisqaykuna",
+        tab_mapa: "Huñuna Wasi (Mapa)",
+        tab_diccionario: "Simi Taqe",
+        tab_chatbot: "Yanapaq IA",
+        preview_greeting: "¡Allinllachu llaqtamasi! Ciclo Urbano nisqaman hamusqaykimanta.",
+        preview_motivate: "Pachamamanchista kuyasun, q'opakunata allinta t'aqaspa."
+      },
+      qu_ayacucho: {
+        nav_inicio: "Qallariy",
+        nav_vecino: "Llaqtamasi",
+        nav_personal: "Llamkaqkuna",
+        nav_config: "Allichay",
+        greeting_tag: "Rimaykullayki Llaqtamasi · Quechua Ayacucho-Chanka",
+        vecino_title: "Ciclo Urbano · Llaqtamasipaq",
+        tab_entregas: "Qusqaykuna",
+        tab_mapa: "Huñuna Wasi",
+        tab_diccionario: "Simikuna",
+        tab_chatbot: "Yanapaq IA",
+        preview_greeting: "¡Rimaykullayki! Allin hamusqayki Ciclo Urbano nisqaman.",
+        preview_motivate: "Allin rurasqaykiwan llaqtanchikta chuyata waqaychasun."
+      },
+      qu_ancash: {
+        nav_inicio: "Qallariy",
+        nav_vecino: "Markamasi",
+        nav_personal: "Aruqkuna",
+        nav_config: "Allichay",
+        greeting_tag: "Allillanku Markamasi · Quechua Áncash-Huaylas",
+        vecino_title: "Ciclo Urbano · Markamasikuna",
+        tab_entregas: "Apatsisqäkuna",
+        tab_mapa: "Qorina Wasi",
+        tab_diccionario: "Shimikuna",
+        tab_chatbot: "Yanapaq IA",
+        preview_greeting: "¡Allillanku markamasi! Shumaq chaskiyki Ciclo Urbano kaqman.",
+        preview_motivate: "Patsamamata kuyashun rakiratsir qopakunata."
+      },
+      qu_junin: {
+        nav_inicio: "Qallariy",
+        nav_vecino: "Llaqtamasi",
+        nav_personal: "Llamkaqkuna",
+        nav_config: "Allichay",
+        greeting_tag: "Allinllachu · Quechua Junín-Wanka",
+        vecino_title: "Ciclo Urbano · Wanka Llaqtamasi",
+        tab_entregas: "Apachishqäkuna",
+        tab_mapa: "Huñuna Wasi",
+        tab_diccionario: "Simikuna",
+        tab_chatbot: "Yanapaq IA",
+        preview_greeting: "¡Allinllachu llaqtamasi! Ciclo Urbano wasiman yaykamuy.",
+        preview_motivate: "Sumaqta llamkasun llaqtanchik chuya kananpaq."
+      },
+      qu_cajamarca: {
+        nav_inicio: "Qallariy",
+        nav_vecino: "Llaqtamasi",
+        nav_personal: "Trabahaqkuna",
+        nav_config: "Allichay",
+        greeting_tag: "Allillachu · Quechua Cajamarca-Cañaris",
+        vecino_title: "Ciclo Urbano · Llaqtamasipaq",
+        tab_entregas: "Entregasqaykuna",
+        tab_mapa: "Acopio Wasikuna",
+        tab_diccionario: "Diccionario",
+        tab_chatbot: "Yanapaq IA",
+        preview_greeting: "¡Allillachu llaqtamasi! Ciclo Urbano nisqaman yaykuy.",
+        preview_motivate: "Allita ruraspa pachanchikta kuyashun."
+      },
+      ay_puno: {
+        nav_inicio: "Qalltaña",
+        nav_vecino: "Markachiri",
+        nav_personal: "Irnaqirinaka",
+        nav_config: "Askichaña",
+        greeting_tag: "Kamisaraki Markachiri · Aimara Altiplano",
+        vecino_title: "Ciclo Urbano · Markachirinakataki",
+        tab_entregas: "Churatäwinaka",
+        tab_mapa: "Apthapiña Uta",
+        tab_diccionario: "Aru Pirwa",
+        tab_chatbot: "Yanapt'iri IA",
+        preview_greeting: "¡Kamisaraki markachiri! Ciclo Urbano ukaru puriñamataki.",
+        preview_motivate: "Pachamamaru munasiñäni q'añunaka jaljasina."
+      },
+      ay_sur: {
+        nav_inicio: "Qalltaña",
+        nav_vecino: "Markachiri",
+        nav_personal: "Irnaqirinaka",
+        nav_config: "Askichaña",
+        greeting_tag: "Kamisaraki · Aimara Sur",
+        vecino_title: "Ciclo Urbano · Markachiri",
+        tab_entregas: "Churatäwinaka",
+        tab_mapa: "Apthapiña Uta",
+        tab_diccionario: "Aru Pirwa",
+        tab_chatbot: "Yanapt'iri IA",
+        preview_greeting: "¡Kamisaraki! Askipuni Ciclo Urbano ukaru jutatamata.",
+        preview_motivate: "Suma luratamampi markasa q'umachañäni."
+      },
+      ash_selva: {
+        nav_inicio: "Otsitantsi",
+        nav_vecino: "Nosheninka",
+        nav_personal: "Antavairi",
+        nav_config: "Oameetsatantsi",
+        greeting_tag: "Ariompa Nosheninka · Asháninka",
+        vecino_title: "Ciclo Urbano · Nosheninkapaye",
+        tab_entregas: "Nopakeri",
+        tab_mapa: "Pankotsi Acopio",
+        tab_diccionario: "Ñaantsi",
+        tab_chatbot: "Amitakotantatsiri IA",
+        preview_greeting: "¡Ariompa nosheninka! Kameetha pipokake Ciclo Urbano.",
+        preview_motivate: "Añaakotero kipatsi kameetha."
+      },
+      aw_amazonas: {
+        nav_inicio: "Nagkamamu",
+        nav_vecino: "Yatsuju",
+        nav_personal: "Takau",
+        nav_config: "Iwiakma",
+        greeting_tag: "Pujamek Yatsuju · Awajún",
+        vecino_title: "Ciclo Urbano · Yatsujutai",
+        tab_entregas: "Susatkamu",
+        tab_mapa: "Irunbau Jega",
+        tab_diccionario: "Chicham",
+        tab_chatbot: "Yaimpakbau IA",
+        preview_greeting: "¡Pujamek yatsuju! Ciclo Urbano wajukmek.",
+        preview_motivate: "Nugka kuitamainaji pegkeg."
+      }
+    };
+
+    /* -----------------------------------------------------------------------
+       7. INICIALIZACIÓN AL CARGAR LA PÁGINA
+       ----------------------------------------------------------------------- */
+    document.addEventListener('DOMContentLoaded', () => {
+      // Fecha por defecto en formulario de recojo
+      const tomorrow = new Date(Date.now() + 86400000).toISOString().split('T')[0];
+      const dateInput = document.getElementById('pickup-date');
+      if (dateInput) dateInput.value = tomorrow;
+
+      // Inicializar selectores de idiomas y variantes
+      onLanguageChange();
+
+      // Renderizar contenido inicial
+      renderCitizenNotifications();
+      renderDictionary();
+      initWelcomeChat();
+      renderPickupStops();
+      renderAbsenceReceipts();
+
+      // Inicializar selectores jerárquicos (Mapa y Cuenta de Acopio)
+      initLocationCascades();
+
+      // Actualizar banner superior
+      updateHeaderIndicator('inicio');
+    });
+
+    /* -----------------------------------------------------------------------
+       8. NAVEGACIÓN ENTRE SEGMENTOS Y BANNER SUPERIOR
+       ----------------------------------------------------------------------- */
+    function selectProfile(segment) {
+      AppState.userSegment = segment;
+
+      if (segment === 'vecino') {
+        AppState.voiceEnabledForCitizen = false;
+        document.getElementById('config-voice-enabled').checked = false;
+        toggleCitizenVoiceFeatures();
+        navigateTo('vecino');
+        showToast('Ingresaste al Portal Vecinal de Ciclo Urbano.', 'bosque');
+      } else if (segment === 'asistido') {
+        // Usuario con apoyo de terceros: activa facilidades y lo lleva a Configuración o Portal
+        AppState.voiceEnabledForCitizen = true;
+        document.getElementById('config-voice-enabled').checked = true;
+        toggleCitizenVoiceFeatures();
+        navigateTo('configuracion');
+        showToast('Modo Apoyo de Terceros activo. Configura letra, lengua o comandos de voz.', 'madera');
+      } else if (segment === 'personal') {
+        navigateTo('personal');
+        showToast('Panel Operativo activo. Comandos de voz con confirmación disponibles.', 'bosque');
+      }
+    }
+
+    function navigateTo(view) {
+      AppState.currentView = view;
+
+      // Ocultar todas las vistas
+      ['inicio', 'vecino', 'personal', 'configuracion'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) el.classList.add('hidden');
+      });
+
+      // Mostrar vista destino
+      const target = document.getElementById(`view-${view}`);
+      if (target) target.classList.remove('hidden');
+
+      // Mostrar botón Portal Vecinal en barra si ya eligió perfil ciudadano
+      const navVecino = document.getElementById('nav-btn-vecino');
+      if (AppState.userSegment === 'vecino' || AppState.userSegment === 'asistido' || view === 'vecino') {
+        navVecino.classList.remove('hidden');
+        navVecino.classList.add('flex');
+      }
+
+      updateHeaderIndicator(view);
+
+      // Si entra al portal vecino y está en la pestaña mapa, invalidar tamaño Leaflet
+      if (view === 'vecino' && AppState.vecinoTab === 'mapa') {
+        setTimeout(() => {
+          if (AppState.mapInstance) AppState.mapInstance.invalidateSize();
+        }, 150);
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function updateHeaderIndicator(view) {
+      const badge = document.getElementById('current-location-badge');
+      const labels = {
+        inicio: 'Inicio · Selección',
+        vecino: AppState.userSegment === 'asistido' ? 'Portal Vecinal (Asistido)' : 'Portal Vecinal',
+        personal: 'Personal Operativo',
+        configuracion: 'Configuración · Apoyo'
+      };
+      if (badge) badge.textContent = labels[view] || 'Inicio';
+
+      // Resaltar botón activo en la barra superior
+      const mapBtn = {
+        inicio: 'nav-btn-inicio',
+        vecino: 'nav-btn-vecino',
+        personal: 'nav-btn-personal',
+        configuracion: 'nav-btn-config'
+      };
+      Object.entries(mapBtn).forEach(([key, btnId]) => {
+        const btn = document.getElementById(btnId);
+        if (!btn) return;
+        if (key === view) {
+          btn.classList.add('bg-madera', 'text-white', 'shadow-xs');
+        } else {
+          btn.classList.remove('bg-madera', 'text-white', 'shadow-xs');
+        }
+      });
+    }
+
+    /* -----------------------------------------------------------------------
+       9. SEGMENTO 1: PORTAL VECINAL (ENTREGAS, MAPA, DICCIONARIO, CHATBOT IA)
+       ----------------------------------------------------------------------- */
+    function switchVecinoTab(tab) {
+      AppState.vecinoTab = tab;
+      ['entregas', 'mapa', 'diccionario', 'chatbot'].forEach(t => {
+        const panel = document.getElementById(`panel-vecino-${t}`);
+        const btn = document.getElementById(`tab-vecino-${t}`);
+        if (t === tab) {
+          panel.classList.remove('hidden');
+          btn.className = 'vecino-tab-btn py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-bosque text-white shadow-sm flex items-center justify-center gap-2 transition';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'vecino-tab-btn py-3 px-4 rounded-xl font-bold text-xs sm:text-sm bg-humo-card text-slate-700 hover:bg-bosque-pale flex items-center justify-center gap-2 transition';
+        }
+      });
+
+      if (tab === 'mapa') {
+        initOrRefreshMap();
+      }
+    }
+
+    function renderCitizenNotifications() {
+      const container = document.getElementById('vecino-notifications-list');
+      if (!container) return;
+
+      container.innerHTML = citizenNotifications.map(item => `
+        <article class="card-humo bg-humo-card rounded-3xl p-5 border border-humo-border shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-humo-border pb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="w-9 h-9 rounded-xl bg-bosque text-white flex items-center justify-center font-bold text-sm">✓</span>
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider text-bosque">Entrega Procesada · ${item.id}</span>
+                <p class="text-xs text-slate-500">${item.date} · ${item.modality}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1 rounded-full bg-bosque-pale text-bosque font-extrabold text-xs">${item.totalKg} kg recuperados</span>
+              <span class="px-3 py-1 rounded-full bg-madera-pale text-madera font-extrabold text-xs">+${item.points} pts</span>
+            </div>
+          </div>
+
+          <div class="text-sm text-slate-700">
+            <p><strong class="text-slate-900">Punto / Ruta:</strong> ${item.center}</p>
+            <p class="mt-1"><strong class="text-slate-900">Detalle verificado:</strong> ${item.items}</p>
+          </div>
+
+          <!-- MENSAJE DE MOTIVACIÓN OBLIGATORIO AL FINAL DE LA NOTIFICACIÓN -->
+          <div class="bg-bosque-pale border-l-4 border-madera rounded-2xl p-3.5 flex items-start justify-between gap-3">
+            <p class="text-xs sm:text-sm font-bold text-bosque leading-relaxed">
+              ${item.motivation}
+            </p>
+            <button type="button" onclick="speakText('${item.motivation.replace(/'/g, '')}')" class="shrink-0 p-2 rounded-xl bg-white text-bosque hover:bg-bosque hover:text-white border border-bosque/20 text-xs font-bold" title="Escuchar mensaje">
+              🔊
+            </button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function simulateProcessedDelivery() {
+      const randomMot = MOTIVATION_MESSAGES[Math.floor(Math.random() * MOTIVATION_MESSAGES.length)];
+      const newCode = `ENT-2026-${Math.floor(100 + Math.random() * 899)}`;
+      const newNotif = {
+        id: newCode,
+        date: "Ahora mismo · Procesado",
+        modality: "Entrega en Centro de Acopio",
+        center: "Centro de Acopio Parque Media Luna",
+        items: "Botellas PET-1 aplastadas (2.6 kg), Papel bond limpio (3.1 kg)",
+        totalKg: 5.7,
+        points: 57,
+        motivation: randomMot
+      };
+      citizenNotifications.unshift(newNotif);
+      renderCitizenNotifications();
+      showToast(`¡Notificación recibida! Entrega ${newCode} procesada.`, 'bosque');
+      if (AppState.ttsEnabled) speakText(`Entrega procesada. ${randomMot}`);
+    }
+
+    function handlePickupRequest(e) {
+      e.preventDefault();
+      const addr = document.getElementById('pickup-address').value.trim();
+      const mat = document.getElementById('pickup-materials').value.trim();
+      const date = document.getElementById('pickup-date').value;
+      const shift = document.getElementById('pickup-shift').value;
+
+      if (!addr || !mat) return;
+
+      // Agregar también a la lista del Personal Operativo para trazabilidad real en la demo
+      personalStops.unshift({
+        id: `STOP-${Math.floor(200 + Math.random() * 700)}`,
+        neighbor: "Vecino Registrado (Solicitud Web)",
+        address: addr,
+        materials: mat,
+        window: `${date} · ${shift}`,
+        status: "pending",
+        waitRemaining: 0
+      });
+      renderPickupStops();
+
+      document.getElementById('pickup-materials').value = '';
+      showToast(`Recojo programado para el ${date} (${shift}). ¡Gracias por colaborar!`, 'bosque');
+    }
+
+    /* -----------------------------------------------------------------------
+       10. MAPA REALISTA (LEAFLET) Y SELECTORES JERÁRQUICOS
+       ----------------------------------------------------------------------- */
+    function initLocationCascades() {
+      const depts = Object.keys(LOCATIONS_DATA);
+
+      // Selectores del Mapa (Segmento 1)
+      const mapDept = document.getElementById('map-select-dept');
+      mapDept.innerHTML = depts.map(d => `<option value="${d}">${d}</option>`).join('');
+      onMapDeptChange();
+
+      // Selectores de Cuenta de Acopio (Segmento 2)
+      const acoDept = document.getElementById('acopio-select-dept');
+      acoDept.innerHTML = depts.map(d => `<option value="${d}">${d}</option>`).join('');
+      onAcopioDeptChange();
+    }
+
+    function onMapDeptChange() {
+      const dept = document.getElementById('map-select-dept').value;
+      const provs = Object.keys(LOCATIONS_DATA[dept]);
+      const mapProv = document.getElementById('map-select-prov');
+      mapProv.innerHTML = provs.map(p => `<option value="${p}">${p}</option>`).join('');
+      onMapProvChange();
+    }
+
+    function onMapProvChange() {
+      const dept = document.getElementById('map-select-dept').value;
+      const prov = document.getElementById('map-select-prov').value;
+      const dists = Object.keys(LOCATIONS_DATA[dept][prov]);
+      const mapDist = document.getElementById('map-select-dist');
+      mapDist.innerHTML = dists.map(d => `<option value="${d}">${d}</option>`).join('');
+      onMapDistChange();
+    }
+
+    function onMapDistChange() {
+      const dept = document.getElementById('map-select-dept').value;
+      const prov = document.getElementById('map-select-prov').value;
+      const dist = document.getElementById('map-select-dist').value;
+      const zone = LOCATIONS_DATA[dept][prov][dist];
+
+      renderMapCenterCards(zone.centers);
+      updateMapMarkers(zone);
+    }
+
+    function initOrRefreshMap() {
+      if (!AppState.mapInstance) {
+        const defaultZone = LOCATIONS_DATA["Lima"]["Lima Metropolitana"]["San Miguel"];
+        AppState.mapInstance = L.map('acopio-map').setView(defaultZone.coords, defaultZone.zoom);
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+          attribution: '&copy; OpenStreetMap &copy; CARTO · Ciclo Urbano',
+          maxZoom: 19
+        }).addTo(AppState.mapInstance);
+
+        AppState.mapMarkersLayer = L.layerGroup().addTo(AppState.mapInstance);
+        onMapDistChange();
+      } else {
+        setTimeout(() => AppState.mapInstance.invalidateSize(), 120);
+      }
+    }
+
+    function updateMapMarkers(zone) {
+      if (!AppState.mapInstance || !AppState.mapMarkersLayer) return;
+      AppState.mapMarkersLayer.clearLayers();
+      AppState.mapInstance.flyTo(zone.coords, zone.zoom, { duration: 0.9 });
+
+      const customIcon = L.divIcon({
+        className: '',
+        html: `<div class="custom-leaflet-pin">♻️</div>`,
+        iconSize: [38, 38],
+        iconAnchor: [19, 19]
+      });
+
+      zone.centers.forEach(center => {
+        const marker = L.marker([center.lat, center.lng], { icon: customIcon }).addTo(AppState.mapMarkersLayer);
+        marker.bindPopup(`
+          <div style="font-family: 'Plus Jakarta Sans', sans-serif; min-width: 200px;">
+            <strong style="color:#1E4D2B; font-size:14px;">${center.name}</strong><br/>
+            <span style="font-size:12px; color:#475569;">${center.address}</span><br/>
+            <span style="display:inline-block; margin-top:4px; font-size:11px; font-weight:700; color:#7C4D2B;">${center.hours}</span>
+          </div>
+        `);
+      });
+    }
+
+    function renderMapCenterCards(centers) {
+      const container = document.getElementById('map-centers-cards');
+      container.innerHTML = centers.map(c => `
+        <div class="bg-humo rounded-2xl p-4 border-2 border-humo-border hover:border-bosque transition">
+          <div class="flex items-start justify-between gap-2">
+            <h3 class="font-extrabold text-bosque text-sm">${c.name}</h3>
+            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-bosque text-white shrink-0">${c.status}</span>
+          </div>
+          <p class="text-xs text-slate-600 mt-1">📍 ${c.address}</p>
+          <p class="text-xs text-madera font-semibold mt-1">🕒 ${c.hours}</p>
+          <div class="flex flex-wrap gap-1 mt-2.5">
+            ${c.materials.map(m => `<span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-white border border-bosque/20 text-bosque">${m}</span>`).join('')}
+          </div>
+          <button onclick="focusCenterOnMap(${c.lat}, ${c.lng})" class="mt-3 w-full py-2 rounded-xl bg-bosque-pale hover:bg-bosque text-bosque hover:text-white font-bold text-xs transition">
+            Centrar en el Mapa
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function focusCenterOnMap(lat, lng) {
+      if (AppState.mapInstance) {
+        AppState.mapInstance.flyTo([lat, lng], 16, { duration: 0.8 });
+      }
+    }
+
+    /* -----------------------------------------------------------------------
+       11. DICCIONARIO DE RESIDUOS
+       ----------------------------------------------------------------------- */
+    function setDictCategory(cat) {
+      AppState.dictCategory = cat;
+      document.querySelectorAll('.dict-cat-btn').forEach(btn => {
+        if (btn.textContent.trim() === cat) {
+          btn.className = 'dict-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-bosque text-white';
+        } else {
+          btn.className = 'dict-cat-btn px-3.5 py-1.5 rounded-full text-xs font-bold bg-humo text-slate-700 border border-humo-border';
+        }
+      });
+      renderDictionary();
+    }
+
+    function renderDictionary() {
+      const query = (document.getElementById('dict-search-input')?.value || '').toLowerCase().trim();
+      const grid = document.getElementById('dictionary-grid');
+      if (!grid) return;
+
+      const filtered = DICTIONARY_ITEMS.filter(item => {
+        const matchesCat = AppState.dictCategory === 'Todos' || item.category === AppState.dictCategory;
+        const matchesQuery = !query ||
+          item.term.toLowerCase().includes(query) ||
+          item.definition.toLowerCase().includes(query) ||
+          item.examples.toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+      });
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `<div class="col-span-full text-center py-8 text-slate-500 text-sm">No se encontraron términos con "${query}". Intenta buscar "PET-1", "Polipropileno" o "Vidrio".</div>`;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(item => `
+        <div class="bg-humo rounded-2xl p-4 border-2 ${item.accepted ? 'border-bosque/25' : 'border-madera/40'} flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full ${item.accepted ? 'bg-bosque text-white' : 'bg-madera text-white'}">
+                ${item.accepted ? '✓ Aceptado en Ciclo Urbano' : '⚠ Acopio Especial'}
+              </span>
+              <span class="text-[11px] font-bold text-slate-500">${item.category}</span>
+            </div>
+            <h3 class="font-extrabold text-bosque text-base">${item.term}</h3>
+            <p class="text-[11px] font-bold text-madera mt-0.5 mb-2">${item.badge}</p>
+            <p class="text-xs text-slate-700 leading-relaxed mb-2">${item.definition}</p>
+            <p class="text-xs text-slate-600"><strong>Ejemplos:</strong> ${item.examples}</p>
+          </div>
+          <div class="mt-3 pt-2.5 border-t border-humo-border bg-white rounded-xl p-2.5">
+            <span class="block text-[10px] font-extrabold uppercase text-bosque">¿Cómo entregarlo?</span>
+            <p class="text-xs text-slate-700 mt-0.5">${item.howToDeliver}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    /* -----------------------------------------------------------------------
+       12. CHATBOT IA ECOGUÍA + PREGUNTA OBLIGATORIA "¿LA RESPUESTA FUE ACERTADA?"
+       ----------------------------------------------------------------------- */
+    let chatMsgCounter = 0;
+
+    function initWelcomeChat() {
+      const box = document.getElementById('chat-messages-box');
+      if (!box) return;
+      box.innerHTML = '';
+      appendBotMessage(
+        "¡Hola! Soy <strong>EcoGuía IA</strong> de Ciclo Urbano. Puedo explicarte qué significan los códigos de reciclaje (como PET-1 o Polipropileno PP-5), cómo pedir recojo a domicilio o qué centros de acopio están abiertos."
+      );
+    }
+
+    function sendQuickChat(question) {
+      const input = document.getElementById('chat-user-input');
+      input.value = question;
+      sendChatMessage();
+    }
+
+    function sendChatMessage() {
+      const input = document.getElementById('chat-user-input');
+      const text = input.value.trim();
+      if (!text) return;
+
+      const box = document.getElementById('chat-messages-box');
+      box.innerHTML += `
+        <div class="flex justify-end">
+          <div class="bg-bosque text-white rounded-2xl rounded-br-none px-4 py-3 max-w-md text-sm shadow-xs">
+            ${escapeHTML(text)}
+          </div>
+        </div>
+      `;
+
+      input.value = '';
+      box.scrollTop = box.scrollHeight;
+
+      const reply = generateEcoBotReply(text);
+      setTimeout(() => {
+        appendBotMessage(reply);
+      }, 300);
+    }
+
+    function generateEcoBotReply(q) {
+      const lower = q.toLowerCase();
+      if (lower.includes('pet') || lower.includes('botella')) {
+        return "El <strong>PET-1 (Tereftalato de Polietileno)</strong> es el plástico transparente de botellas de agua y gaseosas. Para entregarlo en Ciclo Urbano: vacíalo, enjuágalo ligeramente, aplástalo para reducir volumen y déjale la tapa puesta.";
+      }
+      if (lower.includes('pp') || lower.includes('polipropileno') || lower.includes('yogur') || lower.includes('taper')) {
+        return "El <strong>Polipropileno (PP-5)</strong> se usa en vasos de yogur, tápers y tapas rígidas. ¡Sí lo aceptamos! Solo asegúrate de lavarlo para quitar restos de grasa o lácteos y secarlo antes de entregarlo.";
+      }
+      if (lower.includes('recojo') || lower.includes('casa') || lower.includes('domicilio')) {
+        return "Para solicitar <strong>recojo a domicilio</strong>, ve a la pestaña <em>Mis Entregas</em> y completa el formulario con tu dirección, materiales listos y turno. Nuestra brigada te avisará cuando llegue a tu puerta.";
+      }
+      if (lower.includes('acopio') || lower.includes('mapa') || lower.includes('donde') || lower.includes('centro')) {
+        return "Puedes ver todos los <strong>Centros de Acopio</strong> en la pestaña <em>Centros de Acopio</em> seleccionando tu Departamento, Provincia y Distrito. Allí verás horarios, dirección exacta y materiales aceptados.";
+      }
+      if (lower.includes('vidrio') || lower.includes('lata') || lower.includes('carton') || lower.includes('cartón')) {
+        return "Aceptamos <strong>cartón doblado y seco</strong>, <strong>frascos/botellas de vidrio limpios</strong> y <strong>latas de aluminio o conserva enjuagadas</strong>. Recuerda mantenerlos separados de residuos orgánicos.";
+      }
+      return "En <strong>Ciclo Urbano</strong> recibimos residuos limpios, secos y separados: plásticos (PET-1, PEAD-2, PP-5), papel y cartón, vidrio, metales y RAEE en puntos autorizados. Si tienes un código específico, consúltalo también en el Diccionario.";
+    }
+
+    function appendBotMessage(htmlText) {
+      chatMsgCounter++;
+      const msgId = `bot-msg-${chatMsgCounter}`;
+      const box = document.getElementById('chat-messages-box');
+
+      // Cada respuesta del chatbot incluye obligatoriamente "¿La respuesta fue acertada?"
+      box.innerHTML += `
+        <div class="flex justify-start" id="${msgId}">
+          <div class="bg-white border-2 border-humo-border rounded-2xl rounded-bl-none p-4 max-w-lg shadow-xs space-y-3">
+            <div class="text-sm text-slate-800 leading-relaxed">${htmlText}</div>
+            
+            <div class="pt-2.5 border-t border-humo-border bg-humo rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-madera">¿La respuesta fue acertada?</span>
+              <div class="flex items-center gap-2" id="${msgId}-feedback">
+                <button type="button" onclick="rateBotAnswer('${msgId}', true)" class="px-3 py-1 rounded-lg bg-bosque hover:bg-bosque-light text-white text-xs font-bold transition">
+                  👍 Sí, fue acertada
+                </button>
+                <button type="button" onclick="rateBotAnswer('${msgId}', false)" class="px-3 py-1 rounded-lg bg-madera-pale hover:bg-madera text-madera hover:text-white border border-madera/30 text-xs font-bold transition">
+                  👎 No, necesito más detalle
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+
+      box.scrollTop = box.scrollHeight;
+      if (AppState.ttsEnabled) {
+        const plain = htmlText.replace(/<[^>]*>?/gm, '');
+        speakText(`${plain}. ¿La respuesta fue acertada?`);
+      }
+    }
+
+    function rateBotAnswer(msgId, isAccurate) {
+      const area = document.getElementById(`${msgId}-feedback`);
+      if (!area) return;
+      if (isAccurate) {
+        area.innerHTML = `<span class="text-xs font-bold text-bosque">✓ ¡Gracias por confirmar! Seguimos mejorando EcoGuía.</span>`;
+      } else {
+        area.innerHTML = `<span class="text-xs font-bold text-madera">Anotado. Escribe tu caso específico abajo para darte una guía detallada.</span>`;
+      }
+    }
+
+    /* -----------------------------------------------------------------------
+       13. SEGMENTO 2: PERSONAL OPERATIVO (LLEGADA, CONSTANCIA Y ACOPIO)
+       ----------------------------------------------------------------------- */
+    function switchPersonalTab(tab) {
+      AppState.personalTab = tab;
+      const rutaPanel = document.getElementById('panel-personal-ruta');
+      const acopioPanel = document.getElementById('panel-personal-acopio');
+      const btnRuta = document.getElementById('tab-personal-ruta');
+      const btnAcopio = document.getElementById('tab-personal-acopio');
+
+      if (tab === 'ruta') {
+        rutaPanel.classList.remove('hidden');
+        acopioPanel.classList.add('hidden');
+        btnRuta.className = 'py-3.5 px-5 rounded-xl font-extrabold text-sm bg-bosque text-white shadow-sm flex items-center justify-center gap-2 transition';
+        btnAcopio.className = 'py-3.5 px-5 rounded-xl font-extrabold text-sm bg-humo-card text-slate-700 hover:bg-bosque-pale flex items-center justify-center gap-2 transition';
+      } else {
+        rutaPanel.classList.add('hidden');
+        acopioPanel.classList.remove('hidden');
+        btnAcopio.className = 'py-3.5 px-5 rounded-xl font-extrabold text-sm bg-bosque text-white shadow-sm flex items-center justify-center gap-2 transition';
+        btnRuta.className = 'py-3.5 px-5 rounded-xl font-extrabold text-sm bg-humo-card text-slate-700 hover:bg-bosque-pale flex items-center justify-center gap-2 transition';
+        renderAcopioAccountDetails();
+      }
+    }
+
+    function renderPickupStops() {
+      const filter = (document.getElementById('personal-route-filter')?.value || '').toLowerCase().trim();
+      const container = document.getElementById('personal-stops-list');
+      if (!container) return;
+
+      const list = personalStops.filter(s =>
+        !filter || s.neighbor.toLowerCase().includes(filter) || s.address.toLowerCase().includes(filter)
+      );
+
+      container.innerHTML = list.map(stop => {
+        const statusBadge = {
+          pending: `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-humo text-slate-700 border border-humo-border">Pendiente de visita</span>`,
+          notified: `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-madera text-white animate-pulse">⏳ Esperando vecino (${stop.waitRemaining}s)</span>`,
+          absent: `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-madera-pale text-madera border border-madera">📄 Constancia de ausencia enviada</span>`,
+          collected: `<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-bosque text-white">✓ Recojo completado</span>`
+        }[stop.status];
+
+        return `
+          <div class="card-humo bg-humo-card rounded-3xl p-5 border-2 ${stop.status === 'notified' ? 'border-madera' : 'border-humo-border'} shadow-sm space-y-3">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <span class="text-xs font-extrabold text-madera">${stop.id} · ${stop.window}</span>
+                <h3 class="text-base font-extrabold text-bosque">${stop.neighbor}</h3>
+                <p class="text-xs text-slate-600 mt-0.5">📍 ${stop.address}</p>
+              </div>
+              ${statusBadge}
+            </div>
+
+            <div class="bg-humo rounded-xl p-3 text-xs text-slate-700">
+              <strong>Material reportado:</strong> ${stop.materials}
+            </div>
+
+            <!-- Campo de observación por parada con Dictado Editable -->
+            <div class="flex gap-1.5">
+              <input type="text" id="note-${stop.id}" placeholder="Observación de brigada (puedes dictar y editar)..." class="w-full rounded-xl border border-humo-border bg-humo px-3 py-2 text-xs focus:border-bosque focus:outline-none" />
+              <button type="button" onclick="dictateIntoField('note-${stop.id}')" class="px-3 rounded-xl bg-madera text-white text-xs font-bold shrink-0" title="Dictar observación">🎤 Dictar</button>
+            </div>
+
+            <!-- Botones de acción operativa -->
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button onclick="notifyArrival('${stop.id}')" class="flex-1 py-2.5 px-3 rounded-xl bg-bosque hover:bg-bosque-light text-white font-bold text-xs transition">
+                🔔 Notificar Llegada
+              </button>
+              <button onclick="issueAbsenceReceipt('${stop.id}', false)" class="flex-1 py-2.5 px-3 rounded-xl bg-madera hover:bg-madera-light text-white font-bold text-xs transition">
+                📄 Constancia: No hubo nadie
+              </button>
+              <button onclick="markStopCollected('${stop.id}')" class="py-2.5 px-3 rounded-xl bg-bosque-pale hover:bg-bosque text-bosque hover:text-white font-bold text-xs border border-bosque/30 transition">
+                ✓ Recogido
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateAbsenceConfig() {
+      AppState.autoAbsenceEnabled = document.getElementById('auto-absence-toggle').checked;
+      AppState.absenceWaitSeconds = parseInt(document.getElementById('absence-wait-seconds').value, 10) || 180;
+      showToast(
+        AppState.autoAbsenceEnabled
+          ? `Envío automático activado (${AppState.absenceWaitSeconds}s de espera).`
+          : 'Envío automático desactivado (emisión manual).',
+        'madera'
+      );
+    }
+
+    function notifyArrival(stopId) {
+      const stop = personalStops.find(s => s.id === stopId);
+      if (!stop) return;
+
+      if (AppState.activeTimers[stopId]) {
+        clearInterval(AppState.activeTimers[stopId]);
+      }
+
+      stop.status = 'notified';
+      stop.waitRemaining = AppState.absenceWaitSeconds;
+      renderPickupStops();
+      showToast(`Notificación de llegada enviada a ${stop.neighbor}.`, 'bosque');
+
+      AppState.activeTimers[stopId] = setInterval(() => {
+        stop.waitRemaining -= 1;
+        if (stop.waitRemaining <= 0) {
+          clearInterval(AppState.activeTimers[stopId]);
+          if (AppState.autoAbsenceEnabled && stop.status === 'notified') {
+            issueAbsenceReceipt(stopId, true);
+          } else {
+            renderPickupStops();
+          }
+        } else {
+          renderPickupStops();
+        }
+      }, 1000);
+    }
+
+    function issueAbsenceReceipt(stopId, isAuto) {
+      const stop = personalStops.find(s => s.id === stopId);
+      if (!stop) return;
+
+      if (AppState.activeTimers[stopId]) {
+        clearInterval(AppState.activeTimers[stopId]);
+      }
+
+      stop.status = 'absent';
+      const customNote = document.getElementById(`note-${stopId}`)?.value.trim();
+      const baseTemplate = document.getElementById('absence-template-text')?.value.trim();
+      const finalNote = customNote ? `${baseTemplate} (${customNote})` : baseTemplate;
+
+      const receipt = {
+        code: `CONST-${Math.floor(1000 + Math.random() * 8999)}`,
+        time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        neighbor: stop.neighbor,
+        address: stop.address,
+        mode: isAuto ? 'Automática por tiempo' : 'Manual en punto',
+        note: finalNote
+      };
+
+      absenceReceipts.unshift(receipt);
+      renderPickupStops();
+      renderAbsenceReceipts();
+
+      showToast(`Constancia ${receipt.code} emitida (${receipt.mode}): No hubo nadie en el domicilio.`, 'madera');
+    }
+
+    function markStopCollected(stopId) {
+      const stop = personalStops.find(s => s.id === stopId);
+      if (!stop) return;
+      if (AppState.activeTimers[stopId]) clearInterval(AppState.activeTimers[stopId]);
+      stop.status = 'collected';
+      renderPickupStops();
+      showToast(`Recojo completado en ${stop.neighbor}.`, 'bosque');
+    }
+
+    function renderAbsenceReceipts() {
+      const box = document.getElementById('absence-receipts-log');
+      if (!box) return;
+      box.innerHTML = absenceReceipts.map(r => `
+        <div class="bg-humo rounded-2xl p-3 border border-madera/30 text-xs space-y-1">
+          <div class="flex items-center justify-between font-extrabold text-madera">
+            <span>${r.code} · ${r.time}</span>
+            <span class="bg-madera text-white px-2 py-0.5 rounded-full text-[10px]">${r.mode}</span>
+          </div>
+          <p class="font-bold text-slate-800">${r.neighbor}</p>
+          <p class="text-slate-600">${r.note}</p>
+        </div>
+      `).join('');
+    }
+
+    /* -----------------------------------------------------------------------
+       14. CUENTA DE ACOPIO SIMPLIFICADA (SEGMENTO 2)
+       ----------------------------------------------------------------------- */
+    function onAcopioDeptChange() {
+      const dept = document.getElementById('acopio-select-dept').value;
+      const provs = Object.keys(LOCATIONS_DATA[dept]);
+      document.getElementById('acopio-select-prov').innerHTML = provs.map(p => `<option value="${p}">${p}</option>`).join('');
+      onAcopioProvChange();
+    }
+
+    function onAcopioProvChange() {
+      const dept = document.getElementById('acopio-select-dept').value;
+      const prov = document.getElementById('acopio-select-prov').value;
+      const dists = Object.keys(LOCATIONS_DATA[dept][prov]);
+      document.getElementById('acopio-select-dist').innerHTML = dists.map(d => `<option value="${d}">${d}</option>`).join('');
+      onAcopioDistChange();
+    }
+
+    function onAcopioDistChange() {
+      const dept = document.getElementById('acopio-select-dept').value;
+      const prov = document.getElementById('acopio-select-prov').value;
+      const dist = document.getElementById('acopio-select-dist').value;
+      const centers = LOCATIONS_DATA[dept][prov][dist].centers;
+
+      document.getElementById('acopio-select-center').innerHTML = centers
+        .map((c, idx) => `<option value="${idx}">${c.id} · ${c.name}</option>`)
+        .join('');
+      renderAcopioAccountDetails();
+    }
+
+    function renderAcopioAccountDetails() {
+      const dept = document.getElementById('acopio-select-dept').value;
+      const prov = document.getElementById('acopio-select-prov').value;
+      const dist = document.getElementById('acopio-select-dist').value;
+      const idx = parseInt(document.getElementById('acopio-select-center').value, 10) || 0;
+      const center = LOCATIONS_DATA[dept][prov][dist].centers[idx];
+      const board = document.getElementById('acopio-account-dashboard');
+      if (!center || !board) return;
+
+      const totalKg = Object.values(center.inventory).reduce((a, b) => a + b, 0);
+
+      board.innerHTML = `
+        <!-- Resumen General de la Cuenta -->
+        <div class="bg-humo rounded-2xl p-5 border-2 border-bosque/25 space-y-4">
+          <div>
+            <span class="text-xs font-extrabold uppercase text-madera">Cuenta ${center.id}</span>
+            <h3 class="text-lg font-extrabold text-bosque mt-0.5">${center.name}</h3>
+            <p class="text-xs text-slate-600 mt-1">📍 ${center.address}</p>
+            <p class="text-xs text-slate-600 mt-0.5">👤 Responsable: <strong>${center.manager}</strong></p>
+          </div>
+
+          <div class="bg-white rounded-2xl p-4 border border-humo-border">
+            <div class="flex justify-between text-xs font-extrabold mb-1.5">
+              <span class="text-bosque">Capacidad Ocupada</span>
+              <span class="text-madera">${center.capacityPct}% (${totalKg} kg)</span>
+            </div>
+            <div class="w-full h-3.5 bg-humo-soft rounded-full overflow-hidden">
+              <div class="h-full bg-bosque rounded-full transition-all" style="width: ${Math.min(center.capacityPct, 100)}%"></div>
+            </div>
+          </div>
+
+          <div class="text-xs text-slate-600">
+            <strong>Horario operativo:</strong> ${center.hours}
+          </div>
+        </div>
+
+        <!-- Desglose Simplificado por Material -->
+        <div class="bg-humo rounded-2xl p-5 border border-humo-border space-y-3">
+          <h4 class="font-extrabold text-bosque text-sm uppercase tracking-wider">Inventario por Residuo (kg)</h4>
+          <div class="space-y-2.5">
+            ${Object.entries(center.inventory).map(([mat, kg]) => `
+              <div class="bg-white rounded-xl p-3 border border-humo-border flex items-center justify-between">
+                <span class="text-xs font-extrabold text-slate-800">${mat}</span>
+                <span class="px-3 py-1 rounded-lg bg-bosque-pale text-bosque font-extrabold text-xs">${kg} kg</span>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Registro Rápido de Ingreso con Dictado Editable -->
+        <div class="bg-humo rounded-2xl p-5 border-2 border-madera/30 space-y-3">
+          <h4 class="font-extrabold text-madera text-sm uppercase tracking-wider">+ Registrar Ingreso en Acopio</h4>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Tipo de material</label>
+            <select id="acopio-add-mat" class="w-full rounded-xl border border-humo-border bg-white px-3 py-2 text-xs font-bold">
+              ${Object.keys(center.inventory).map(m => `<option value="${m}">${m}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Peso ingresado (kg)</label>
+            <input type="number" id="acopio-add-kg" min="1" step="0.5" value="15" class="w-full rounded-xl border border-humo-border bg-white px-3 py-2 text-sm font-bold" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">Nota de recepción (Dictable y editable)</label>
+            <div class="flex gap-1.5">
+              <input type="text" id="acopio-add-note" placeholder="Ej. Lote limpio de junta vecinal..." class="w-full rounded-xl border border-humo-border bg-white px-3 py-2 text-xs" />
+              <button type="button" onclick="dictateIntoField('acopio-add-note')" class="px-3 rounded-xl bg-madera text-white text-xs font-bold shrink-0" title="Dictar nota">🎤</button>
+            </div>
+          </div>
+          <button type="button" onclick="registerAcopioIntake()" class="w-full py-3 rounded-xl bg-bosque hover:bg-bosque-light text-white font-bold text-xs border-b-4 border-madera transition">
+            Guardar en Cuenta de Acopio
+          </button>
+        </div>
+      `;
+    }
+
+    function registerAcopioIntake() {
+      const dept = document.getElementById('acopio-select-dept').value;
+      const prov = document.getElementById('acopio-select-prov').value;
+      const dist = document.getElementById('acopio-select-dist').value;
+      const idx = parseInt(document.getElementById('acopio-select-center').value, 10) || 0;
+      const center = LOCATIONS_DATA[dept][prov][dist].centers[idx];
+
+      const mat = document.getElementById('acopio-add-mat').value;
+      const kg = parseFloat(document.getElementById('acopio-add-kg').value) || 0;
+      if (kg <= 0) return;
+
+      center.inventory[mat] = Math.round((center.inventory[mat] + kg) * 10) / 10;
+      center.capacityPct = Math.min(100, Math.round(center.capacityPct + kg * 0.1));
+      renderAcopioAccountDetails();
+      showToast(`Se registraron +${kg} kg de ${mat} en ${center.name}.`, 'bosque');
+    }
+
+    /* -----------------------------------------------------------------------
+       15. SEGMENTO 3: CONFIGURACIÓN (LETRA, LENGUAS ORIGINARIAS, VOZ)
+       ----------------------------------------------------------------------- */
+    function setFontScale(scale, btnEl) {
+      AppState.fontScale = scale;
+      document.documentElement.style.setProperty('--font-scale', scale);
+
+      document.querySelectorAll('.font-scale-btn').forEach(b => {
+        b.classList.remove('border-bosque', 'bg-bosque', 'text-white');
+        b.classList.add('border-humo-border', 'bg-humo', 'text-slate-800');
+      });
+
+      if (btnEl) {
+        btnEl.classList.remove('border-humo-border', 'bg-humo', 'text-slate-800');
+        btnEl.classList.add('border-bosque', 'bg-bosque', 'text-white');
+      }
+      showToast(`Tamaño de letra ajustado al ${Math.round(scale * 100)}%.`, 'bosque');
+    }
+
+    function onLanguageChange() {
+      const lang = document.getElementById('config-lang-select').value;
+      AppState.language = lang;
+      const variants = LANGUAGE_VARIANTS[lang] || LANGUAGE_VARIANTS.es;
+
+      const varSelect = document.getElementById('config-variant-select');
+      varSelect.innerHTML = variants.map(v => `<option value="${v.id}">${v.label}</option>`).join('');
+      applyLanguageVariant();
+    }
+
+    function applyLanguageVariant() {
+      const variantId = document.getElementById('config-variant-select').value;
+      AppState.variant = variantId;
+      const dict = TRANSLATIONS[variantId] || TRANSLATIONS.es_pe;
+
+      // Actualizar vista previa
+      document.getElementById('lang-preview-greeting').textContent = dict.preview_greeting;
+      document.getElementById('lang-preview-motivate').textContent = dict.preview_motivate;
+
+      // Actualizar etiquetas traducibles de la interfaz
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) el.textContent = dict[key];
+      });
+
+      const tagEl = document.getElementById('vecino-greeting-tag');
+      const titleEl = document.getElementById('vecino-main-title');
+      if (tagEl) tagEl.textContent = dict.greeting_tag;
+      if (titleEl) titleEl.textContent = dict.vecino_title;
+    }
+
+    function toggleCitizenVoiceFeatures() {
+      const enabled = document.getElementById('config-voice-enabled').checked;
+      AppState.voiceEnabledForCitizen = enabled;
+
+      const vecinoVoiceBtn = document.getElementById('vecino-voice-btn');
+      const dictateBtns = document.querySelectorAll('.voice-dictate-vecino');
+
+      if (enabled) {
+        vecinoVoiceBtn.classList.remove('hidden');
+        dictateBtns.forEach(b => b.classList.remove('hidden'));
+        showToast('Comandos de voz y dictado editable activados en el portal.', 'madera');
+      } else {
+        vecinoVoiceBtn.classList.add('hidden');
+        dictateBtns.forEach(b => b.classList.add('hidden'));
+      }
+    }
+
+    function toggleTTSFeature() {
+      AppState.ttsEnabled = document.getElementById('config-tts-enabled').checked;
+      if (AppState.ttsEnabled) {
+        speakText('Lectura en voz alta activada.');
+      }
+    }
+
+    function toggleLargeTargets() {
+      const on = document.getElementById('config-large-targets').checked;
+      document.body.classList.toggle('large-targets', on);
+    }
+
+    function toggleHighContrast() {
+      const on = document.getElementById('config-high-contrast').checked;
+      document.body.classList.toggle('high-contrast', on);
+    }
+
+    /* -----------------------------------------------------------------------
+       16. MOTOR DE COMANDOS DE VOZ (CON CONFIRMACIÓN OBLIGATORIA) Y DICTADO
+       ----------------------------------------------------------------------- */
+    const SpeechRecognitionAPI = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    function startVoiceCommandListener(context) {
+      if (!SpeechRecognitionAPI) {
+        showToast('Tu navegador no soporta micrófono directo. Usa los botones de comandos simulados arriba.', 'madera');
+        triggerVoiceConfirmation(context === 'personal' ? 'Notificar llegada' : 'Abrir mapa de centros de acopio');
+        return;
+      }
+
+      const recognition = new SpeechRecognitionAPI();
+      recognition.lang = 'es-PE';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+
+      const btn = document.getElementById(context === 'personal' ? 'personal-main-voice-btn' : 'vecino-voice-btn');
+      if (btn) btn.classList.add('mic-recording');
+      showToast('🎙️ Escuchando comando de voz... Habla ahora.', 'madera');
+
+      recognition.onresult = (event) => {
+        const transcript = event.results[0][0].transcript;
+        triggerVoiceConfirmation(transcript);
+      };
+
+      recognition.onerror = () => {
+        showToast('No se pudo captar audio claro. Puedes probar nuevamente o usar los comandos rápidos.', 'madera');
+      };
+
+      recognition.onend = () => {
+        if (btn) btn.classList.remove('mic-recording');
+      };
+
+      try {
+        recognition.start();
+      } catch (err) {
+        if (btn) btn.classList.remove('mic-recording');
+      }
+    }
+
+    // SIEMPRE pide confirmación explícita antes de ejecutar cualquier comando de voz
+    function triggerVoiceConfirmation(phrase) {
+      const lower = phrase.toLowerCase();
+      let actionDescription = '';
+      let actionFn = null;
+
+      if (lower.includes('llegada')) {
+        actionDescription = 'Acción: Notificar llegada al primer domicilio pendiente de la ruta.';
+        actionFn = () => {
+          navigateTo('personal');
+          switchPersonalTab('ruta');
+          const firstPending = personalStops.find(s => s.status === 'pending') || personalStops[0];
+          if (firstPending) notifyArrival(firstPending.id);
+        };
+      } else if (lower.includes('constancia') || lower.includes('ausencia') || lower.includes('nadie')) {
+        actionDescription = 'Acción: Emitir constancia de visita sin respuesta ("No hubo nadie").';
+        actionFn = () => {
+          navigateTo('personal');
+          switchPersonalTab('ruta');
+          const target = personalStops.find(s => s.status === 'notified' || s.status === 'pending') || personalStops[0];
+          if (target) issueAbsenceReceipt(target.id, false);
+        };
+      } else if (lower.includes('automático') || lower.includes('automatico')) {
+        actionDescription = 'Acción: Activar el envío automático de constancia por ausencia.';
+        actionFn = () => {
+          navigateTo('personal');
+          document.getElementById('auto-absence-toggle').checked = true;
+          updateAbsenceConfig();
+        };
+      } else if (lower.includes('acopio') || lower.includes('cuenta')) {
+        actionDescription = 'Acción: Abrir la Cuenta de Acopio Simplificada.';
+        actionFn = () => {
+          navigateTo('personal');
+          switchPersonalTab('acopio');
+        };
+      } else if (lower.includes('mapa') || lower.includes('centro')) {
+        actionDescription = 'Acción: Abrir el Mapa de Centros de Acopio.';
+        actionFn = () => {
+          navigateTo('vecino');
+          switchVecinoTab('mapa');
+        };
+      } else if (lower.includes('diccionario')) {
+        actionDescription = 'Acción: Abrir el Diccionario de Residuos.';
+        actionFn = () => {
+          navigateTo('vecino');
+          switchVecinoTab('diccionario');
+        };
+      } else if (lower.includes('chatbot') || lower.includes('asistente') || lower.includes('ayuda')) {
+        actionDescription = 'Acción: Abrir el Asistente IA EcoGuía.';
+        actionFn = () => {
+          navigateTo('vecino');
+          switchVecinoTab('chatbot');
+        };
+      } else {
+        actionDescription = 'Acción: Abrir el Portal Principal para seleccionar opción.';
+        actionFn = () => navigateTo('vecino');
+      }
+
+      AppState.pendingVoiceAction = actionFn;
+      document.getElementById('voice-detected-phrase').textContent = `"${phrase}"`;
+      document.getElementById('voice-mapped-action').textContent = actionDescription;
+
+      const modal = document.getElementById('voice-confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+
+      if (AppState.ttsEnabled) {
+        speakText(`Comando detectado: ${phrase}. ${actionDescription}. ¿Confirmas ejecutar esta acción?`);
+      }
+    }
+
+    function executeConfirmedVoiceCommand() {
+      const modal = document.getElementById('voice-confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+
+      if (typeof AppState.pendingVoiceAction === 'function') {
+        AppState.pendingVoiceAction();
+        AppState.pendingVoiceAction = null;
+      }
+    }
+
+    function cancelVoiceCommand() {
+      const modal = document.getElementById('voice-confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      AppState.pendingVoiceAction = null;
+      showToast('Comando de voz cancelado.', 'madera');
+    }
+
+    // Dictado por voz dentro de cualquier campo de texto, dejando el campo EDITABLE al final
+    function dictateIntoField(fieldId, callbackAfter) {
+      const field = document.getElementById(fieldId);
+      if (!field) return;
+
+      if (!SpeechRecognitionAPI) {
+        // Fallback amigable si el navegador no soporta SpeechRecognition
+        const sample = field.value ? `${field.value} (texto dictado editable)` : 'Texto dictado por voz listo para editar';
+        field.value = sample;
+        field.focus();
+        if (typeof callbackAfter === 'function') callbackAfter();
+        showToast('Dictado simulado insertado. Puedes editar el texto libremente.', 'madera');
+        return;
+      }
+
+      const recognition = new SpeechRecognitionAPI();
+      recognition.lang = 'es-PE';
+      recognition.interimResults = false;
+
+      showToast('🎤 Dicta ahora... El texto aparecerá editable en el campo.', 'madera');
+
+      recognition.onresult = (event) => {
+        const spoken = event.results[0][0].transcript;
+        field.value = field.value ? `${field.value} ${spoken}` : spoken;
+        field.focus(); // Deja el cursor activo para editar antes de enviar/guardar
+        if (typeof callbackAfter === 'function') callbackAfter();
+        showToast('✓ Dictado transcrito. Puedes revisar o editar el texto antes de guardar.', 'bosque');
+      };
+
+      recognition.onerror = () => {
+        showToast('No se detectó voz. Puedes escribir o editar manualmente en el campo.', 'madera');
+        field.focus();
+      };
+
+      try {
+        recognition.start();
+      } catch (e) {
+        field.focus();
+      }
+    }
+
+    function speakText(text) {
+      if (!('speechSynthesis' in window)) return;
+      window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'es-PE';
+      utterance.rate = 0.96;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    /* -----------------------------------------------------------------------
+       17. UTILIDADES UI (TOASTS Y ESCAPE HTML)
+       ----------------------------------------------------------------------- */
+    function showToast(message, theme = 'bosque') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const bgClass = theme === 'madera'
+        ? 'bg-madera border-bosque text-white'
+        : 'bg-bosque border-madera text-white';
+
+      const toast = document.createElement('div');
+      toast.className = `pointer-events-auto rounded-2xl px-4 py-3 shadow-xl border-l-4 text-xs sm:text-sm font-bold flex items-center justify-between gap-3 transition-all ${bgClass}`;
+      toast.innerHTML = `
+        <span>${message}</span>
+        <button onclick="this.parentElement.remove()" class="opacity-80 hover:opacity-100 font-extrabold">✕</button>
+      `;
+
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 4200);
+    }
+
+    function escapeHTML(str) {
+      return str.replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+      }[tag]));
+    }
+  </script>
+</body>
+</html>
